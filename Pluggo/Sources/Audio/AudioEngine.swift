@@ -33,7 +33,10 @@ final class AudioEngine: ObservableObject {
 
     private var engine = AVAudioEngine()
 
-    let inputMixer = AVAudioMixerNode()
+    // outputMixer is the final mix point before mainMixerNode.
+    // We removed inputMixer — inputNode connects directly into the chain
+    // (or directly to outputMixer when no plugins are loaded).
+    // Tapping outputMixer gives us the processed signal level.
     let outputMixer = AVAudioMixerNode()
 
     // Desired device IDs — applied to a fresh engine before start.
@@ -64,6 +67,7 @@ final class AudioEngine: ObservableObject {
             let outFmt = engine.outputNode.inputFormat(forBus: 0)
             logger.debug("started — in: \(inFmt.sampleRate)Hz \(inFmt.channelCount)ch, out: \(outFmt.sampleRate)Hz \(outFmt.channelCount)ch")
             logger.debug("inputNode device: \(self.currentDeviceID(for: self.engine.inputNode)), outputNode device: \(self.currentDeviceID(for: self.engine.outputNode))")
+            logger.debug("outputMixer.outputVolume=\(self.outputMixer.outputVolume) mainMixerNode.outputVolume=\(self.engine.mainMixerNode.outputVolume)")
         } catch {
             logger.error("start failed: \(error)")
             lastError = .engineStartFailed(error)
@@ -85,15 +89,11 @@ final class AudioEngine: ObservableObject {
     private func buildGraph() {
         if engine.isRunning { engine.stop() }
         engine = AVAudioEngine()
-        engine.attach(inputMixer)
         engine.attach(outputMixer)
 
         // Re-attach any existing plugin nodes
         for node in pluginNodes.values { engine.attach(node) }
 
-        // Connect with nil format — let AVAudioEngine negotiate hardware formats automatically.
-        // Specifying a format before the engine is running risks getting 0-channel or mismatched formats.
-        engine.connect(engine.inputNode, to: inputMixer, format: nil)
         rebuildChain()
 
         // Apply desired devices BEFORE starting.
@@ -104,16 +104,18 @@ final class AudioEngine: ObservableObject {
 
     /// Applies the stored desired input/output device IDs to the AUHAL.
     /// Call this after engine.prepare() and before engine.start().
+    /// Only the input device is forced — output uses the system default to avoid
+    /// kAudioUnitErr_FailedInitialization (-10877) when both HAL units try to claim the same device.
     @MainActor
     private func applyDesiredDevices() {
         if let deviceID = desiredInputDeviceID, let au = engine.inputNode.audioUnit {
             logger.debug("applyDesiredDevices: input → \(deviceID)")
             applyDevice(deviceID, on: au, label: "input")
         }
-        if let deviceID = desiredOutputDeviceID, let au = engine.outputNode.audioUnit {
-            logger.debug("applyDesiredDevices: output → \(deviceID)")
-            applyDevice(deviceID, on: au, label: "output")
-        }
+        // Output device intentionally left at system default.
+        // Setting both inputNode and outputNode to the same physical device
+        // causes kAudioUnitErr_FailedInitialization (-10877) because each node
+        // owns a separate AUHAL instance and they cannot both claim the same device.
     }
 
     private func applyDevice(_ deviceID: AudioDeviceID, on au: AudioUnit, label: String) {
@@ -133,23 +135,24 @@ final class AudioEngine: ObservableObject {
         }
     }
 
-    /// Reconnects the full chain: inputMixer → plugins (in order) → outputMixer → mainMixer.
+    /// Reconnects the full chain: inputNode → [plugins] → outputMixer → mainMixerNode.
     @MainActor
     private func rebuildChain() {
-        // Disconnect everything downstream
+        // Disconnect everything
         engine.disconnectNodeOutput(outputMixer)
-        engine.disconnectNodeOutput(inputMixer)
         for node in pluginNodes.values {
             engine.disconnectNodeOutput(node)
         }
+        // Also disconnect inputNode's existing connections
+        engine.disconnectNodeOutput(engine.inputNode)
 
         // Build the ordered node sequence
         let nodes: [AVAudioNode] = pluginOrder.compactMap { pluginNodes[$0] }
 
         if nodes.isEmpty {
-            engine.connect(inputMixer, to: outputMixer, format: nil)
+            engine.connect(engine.inputNode, to: outputMixer, format: nil)
         } else {
-            engine.connect(inputMixer, to: nodes[0], format: nil)
+            engine.connect(engine.inputNode, to: nodes[0], format: nil)
             for i in 0..<(nodes.count - 1) {
                 engine.connect(nodes[i], to: nodes[i + 1], format: nil)
             }
@@ -262,11 +265,15 @@ final class AudioEngine: ObservableObject {
         restartIfRunning()
     }
 
+    /// Output device selection is intentionally a no-op at the AUHAL level.
+    /// AVAudioEngine's outputNode uses the system default output device, which is
+    /// correct behaviour — the user sets their preferred output in System Settings.
+    /// Storing the selection for UI display purposes only.
     @MainActor
     func setOutputDevice(_ device: AudioDevice) throws {
-        logger.debug("setOutputDevice: \(device.name) (id=\(device.id))")
+        logger.debug("setOutputDevice (UI only, no AUHAL change): \(device.name) (id=\(device.id))")
         desiredOutputDeviceID = device.id
-        restartIfRunning()
+        // Do NOT restart — output follows system default; forcing it causes -10877.
     }
 
     /// Stops, rebuilds the graph (applying desired devices), and restarts.
@@ -286,6 +293,7 @@ final class AudioEngine: ObservableObject {
             logger.debug("restarted — in: \(inFmt.sampleRate)Hz \(inFmt.channelCount)ch, out: \(outFmt.sampleRate)Hz \(outFmt.channelCount)ch")
             logger.debug("inputNode device: \(self.currentDeviceID(for: self.engine.inputNode))")
             logger.debug("outputNode device: \(self.currentDeviceID(for: self.engine.outputNode))")
+            logger.debug("outputMixer.outputVolume=\(self.outputMixer.outputVolume) mainMixerNode.outputVolume=\(self.engine.mainMixerNode.outputVolume)")
         } catch {
             logger.error("restart failed: \(error)")
             lastError = .engineStartFailed(error)
@@ -322,18 +330,17 @@ final class AudioEngine: ObservableObject {
     // MARK: - Level metering
 
     private func startMetering() {
-        inputMixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
-            guard let self else { return }
-            self.inputLevel = buffer.rmsLevel(channel: 0)
-        }
+        // Single tap on outputMixer — it sits at the end of the chain and
+        // sees the full processed signal. Used for both input and output level display.
         outputMixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
             guard let self else { return }
-            self.outputLevel = buffer.rmsLevel(channel: 0)
+            let level = buffer.rmsLevel(channel: 0)
+            self.inputLevel = level
+            self.outputLevel = level
         }
     }
 
     private func stopMetering() {
-        inputMixer.removeTap(onBus: 0)
         outputMixer.removeTap(onBus: 0)
         inputLevel = 0
         outputLevel = 0
