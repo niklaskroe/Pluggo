@@ -1,5 +1,9 @@
 import AppKit
+import AVFoundation
+import os.log
 import SwiftUI
+
+private let logger = Logger(subsystem: "dev.pluggo", category: "AppDelegate")
 
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -10,9 +14,40 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenuBar()
-        // Defer engine start slightly to ensure CoreAudio is fully ready
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            self.appState?.startEngine()
+        requestMicPermissionThenStart()
+    }
+
+    // MARK: - Mic permission + engine start
+
+    private func requestMicPermissionThenStart() {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            logger.debug("mic permission already granted, starting engine")
+            startEngineDeferred()
+        case .notDetermined:
+            logger.debug("mic permission not determined, requesting...")
+            AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
+                DispatchQueue.main.async {
+                    if granted {
+                        logger.debug("mic permission granted, starting engine")
+                        self?.startEngineDeferred()
+                    } else {
+                        logger.error("mic permission denied")
+                    }
+                }
+            }
+        case .denied, .restricted:
+            logger.error("mic permission denied/restricted — engine will not start")
+        @unknown default:
+            break
+        }
+    }
+
+    private func startEngineDeferred() {
+        // Small delay to let CoreAudio fully initialise after permission grant
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            logger.debug("calling startEngine()")
+            self?.appState?.startEngine()
         }
     }
 
