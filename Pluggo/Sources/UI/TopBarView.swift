@@ -5,66 +5,74 @@ struct TopBarView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            // App icon / drag handle area
+            // App icon / title - aligns with sidebar
             HStack(spacing: 8) {
                 Image(systemName: "guitars.fill")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                 Text("Pluggo")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
             }
             .padding(.horizontal, 16)
-            .frame(width: 220) // aligns with sidebar width
+            .frame(width: 220)
 
-            Divider()
-                .frame(height: 20)
+            Divider().frame(height: 20)
 
-            // Input device
+            // Input device picker
             DevicePickerView(
                 label: "IN",
-                deviceName: state.inputDeviceName,
+                selectedDevice: state.selectedInputDevice,
+                devices: state.deviceManager.inputDevices,
                 level: state.inputLevel,
                 color: .green
-            )
+            ) { device in
+                state.selectInputDevice(device)
+            }
 
-            Divider()
-                .frame(height: 20)
+            Divider().frame(height: 20)
 
-            // Output device
+            // Output device picker
             DevicePickerView(
                 label: "OUT",
-                deviceName: state.outputDeviceName,
+                selectedDevice: state.selectedOutputDevice,
+                devices: state.deviceManager.outputDevices,
                 level: state.outputLevel,
                 color: .blue
-            )
+            ) { device in
+                state.selectOutputDevice(device)
+            }
 
             Spacer()
 
-            // Engine status
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(state.isEngineRunning ? Color.green : Color.red)
-                    .frame(width: 7, height: 7)
-                Text(state.isEngineRunning ? "Running" : "Stopped")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+            // Engine start/stop
+            Button(action: {
+                if state.isEngineRunning { state.stopEngine() } else { state.startEngine() }
+            }) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(state.isEngineRunning ? Color.green : Color.secondary.opacity(0.4))
+                        .frame(width: 7, height: 7)
+                    Text(state.isEngineRunning ? "Running" : "Stopped")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
             }
+            .buttonStyle(.plain)
             .padding(.horizontal, 16)
         }
         .frame(height: 44)
         .background(.bar)
-        .overlay(alignment: .bottom) {
-            Divider()
-        }
+        .overlay(alignment: .bottom) { Divider() }
     }
 }
 
 struct DevicePickerView: View {
     let label: String
-    let deviceName: String
+    let selectedDevice: AudioDevice?
+    let devices: [AudioDevice]
     let level: Float
     let color: Color
+    let onSelect: (AudioDevice) -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -77,9 +85,16 @@ struct DevicePickerView: View {
             LevelMeterView(level: level, color: color)
                 .frame(width: 4, height: 20)
 
-            Button(action: { /* open device picker */ }) {
+            Menu {
+                ForEach(devices) { device in
+                    Button(device.name) { onSelect(device) }
+                }
+                if devices.isEmpty {
+                    Text("No devices found").foregroundStyle(.secondary)
+                }
+            } label: {
                 HStack(spacing: 4) {
-                    Text(deviceName)
+                    Text(selectedDevice?.name ?? "Select device")
                         .font(.system(size: 12))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -89,7 +104,8 @@ struct DevicePickerView: View {
                         .foregroundStyle(.tertiary)
                 }
             }
-            .buttonStyle(.plain)
+            .menuStyle(.borderlessButton)
+            .fixedSize()
         }
         .padding(.horizontal, 14)
     }
@@ -104,10 +120,10 @@ struct LevelMeterView: View {
             ZStack(alignment: .bottom) {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(color.opacity(0.15))
-
                 RoundedRectangle(cornerRadius: 2)
                     .fill(color.opacity(0.85))
                     .frame(height: geo.size.height * CGFloat(level))
+                    .animation(.linear(duration: 0.05), value: level)
             }
         }
     }

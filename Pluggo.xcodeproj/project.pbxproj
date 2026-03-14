@@ -7,9 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		034FBF46E9E0F0EB65499ED0 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA71496E054F7B0E975D36A /* AudioDeviceManager.swift */; };
 		353FE1CCA640A11ABF62F017 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1739BF3603D666AAF198B4 /* AppState.swift */; };
 		413BEE241A88783941A60216 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0FF3D6221429760ABAC985 /* ContentView.swift */; };
 		43FCC630FD7413DA74994F34 /* PluggoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7FBFC362DCF8B9D1D524FB4 /* PluggoApp.swift */; };
+		49984DEA3C4D56F98664893F /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B6645D8158C9F016F4897B /* AudioEngine.swift */; };
 		94BDEAC4A6E08189FC98116B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD509E0A8D6DE7CB69647A2 /* AppDelegate.swift */; };
 		AAD4B710451B2C567ADB6E76 /* PluginChainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E78A6452543A3FB96F0742 /* PluginChainView.swift */; };
 		E625AF39033BEB6B88F5A566 /* TopBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589448E6AFF3AD75E093CECD /* TopBarView.swift */; };
@@ -19,11 +21,13 @@
 
 /* Begin PBXFileReference section */
 		2D939D20FADA6C01BAAC7AFB /* BottomBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottomBarView.swift; sourceTree = "<group>"; };
+		4AA71496E054F7B0E975D36A /* AudioDeviceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDeviceManager.swift; sourceTree = "<group>"; };
 		4BD509E0A8D6DE7CB69647A2 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		589448E6AFF3AD75E093CECD /* TopBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopBarView.swift; sourceTree = "<group>"; };
 		9C0FF3D6221429760ABAC985 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A1E78A6452543A3FB96F0742 /* PluginChainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginChainView.swift; sourceTree = "<group>"; };
 		B7FBFC362DCF8B9D1D524FB4 /* PluggoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluggoApp.swift; sourceTree = "<group>"; };
+		C9B6645D8158C9F016F4897B /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
 		CE1739BF3603D666AAF198B4 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		D9425BDD4C8D80EE03AD9E65 /* Pluggo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pluggo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F8D33F2DD6544AC7D31BF945 /* MainEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainEditorView.swift; sourceTree = "<group>"; };
@@ -34,10 +38,20 @@
 			isa = PBXGroup;
 			children = (
 				8FFC877E16404582F49B6F58 /* App */,
+				1E775374FCE7C03482237E90 /* Audio */,
 				F349471DA19473C570536201 /* UI */,
 			);
 			name = Sources;
 			path = Pluggo/Sources;
+			sourceTree = "<group>";
+		};
+		1E775374FCE7C03482237E90 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				4AA71496E054F7B0E975D36A /* AudioDeviceManager.swift */,
+				C9B6645D8158C9F016F4897B /* AudioEngine.swift */,
+			);
+			path = Audio;
 			sourceTree = "<group>";
 		};
 		8FFC877E16404582F49B6F58 /* App */ = {
@@ -139,6 +153,8 @@
 			files = (
 				94BDEAC4A6E08189FC98116B /* AppDelegate.swift in Sources */,
 				353FE1CCA640A11ABF62F017 /* AppState.swift in Sources */,
+				034FBF46E9E0F0EB65499ED0 /* AudioDeviceManager.swift in Sources */,
+				49984DEA3C4D56F98664893F /* AudioEngine.swift in Sources */,
 				EEA23F5AB5C9D2E90414897B /* BottomBarView.swift in Sources */,
 				413BEE241A88783941A60216 /* ContentView.swift in Sources */,
 				F231501A65EA2A7FFABBB202 /* MainEditorView.swift in Sources */,

@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 /// A placeholder representing a loaded plugin in the chain.
 /// Will be replaced with a real AVAudioUnit-backed model later.
@@ -18,21 +19,78 @@ struct PluginSlot: Identifiable {
     }
 }
 
-/// Central app state - will be backed by audio engine later.
+/// Central app state - owns the audio engine and device manager.
 @MainActor
 class AppState: ObservableObject {
-    @Published var plugins: [PluginSlot] = [
-        PluginSlot(name: "Neural DSP Archetype", manufacturer: "Neural DSP", isSelected: true),
-        PluginSlot(name: "Strymon Iridium", manufacturer: "Strymon"),
-        PluginSlot(name: "OwnHammer IR Loader", manufacturer: "OwnHammer", isEnabled: false),
-    ]
+    // MARK: - Audio subsystems
+    let engine = AudioEngine()
+    let deviceManager = AudioDeviceManager()
+
+    // MARK: - Plugin chain
+    @Published var plugins: [PluginSlot] = []
     @Published var selectedPluginID: UUID? = nil
-    @Published var inputDeviceName: String = "Focusrite Scarlett 2i2"
-    @Published var outputDeviceName: String = "Focusrite Scarlett 2i2"
+
+    // MARK: - Bridged from AudioEngine
     @Published var isEngineRunning: Bool = false
+    @Published var inputLevel: Float = 0.0
+    @Published var outputLevel: Float = 0.0
+
+    // MARK: - Bridged from AudioDeviceManager
+    @Published var selectedInputDevice: AudioDevice? = nil
+    @Published var selectedOutputDevice: AudioDevice? = nil
+
+    // MARK: - Transport
     @Published var isRecording: Bool = false
     @Published var isMetronomeOn: Bool = false
     @Published var bpm: Double = 120
-    @Published var inputLevel: Float = 0.0
-    @Published var outputLevel: Float = 0.0
+
+    private var cancellables = Set<AnyCancellable>()
+
+    init() {
+        // Bridge engine state → AppState
+        engine.$isRunning
+            .assign(to: &$isEngineRunning)
+        engine.$inputLevel
+            .assign(to: &$inputLevel)
+        engine.$outputLevel
+            .assign(to: &$outputLevel)
+
+        // Pick up default devices once the manager has enumerated them
+        deviceManager.$defaultInputDevice
+            .compactMap { $0 }
+            .first()
+            .assign(to: &$selectedInputDevice)
+        deviceManager.$defaultOutputDevice
+            .compactMap { $0 }
+            .first()
+            .assign(to: &$selectedOutputDevice)
+    }
+
+    // MARK: - Engine control
+
+    func startEngine() {
+        engine.start()
+    }
+
+    func stopEngine() {
+        engine.stop()
+    }
+
+    func selectInputDevice(_ device: AudioDevice) {
+        do {
+            try engine.setInputDevice(device)
+            selectedInputDevice = device
+        } catch {
+            print("[Pluggo] Failed to set input device: \(error)")
+        }
+    }
+
+    func selectOutputDevice(_ device: AudioDevice) {
+        do {
+            try engine.setOutputDevice(device)
+            selectedOutputDevice = device
+        } catch {
+            print("[Pluggo] Failed to set output device: \(error)")
+        }
+    }
 }
