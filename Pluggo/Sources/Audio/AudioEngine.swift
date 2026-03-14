@@ -6,61 +6,40 @@ import Foundation
 enum AudioEngineError: LocalizedError {
     case engineStartFailed(Error)
     case deviceNotFound
-    case formatMismatch
 
     var errorDescription: String? {
         switch self {
         case .engineStartFailed(let e): return "Engine failed to start: \(e.localizedDescription)"
         case .deviceNotFound: return "The selected audio device could not be found."
-        case .formatMismatch: return "Audio format mismatch between nodes."
         }
     }
 }
 
 /// Drives AVAudioEngine: input → (plugin chain) → output.
-/// Plugin nodes will be inserted between inputMixerNode and outputMixerNode.
-@MainActor
+/// Intentionally NOT @MainActor so tap callbacks can run without
+/// Swift 6 actor-isolation checks on the real-time audio thread.
 final class AudioEngine: ObservableObject {
-    @Published private(set) var isRunning = false
+    // Published properties.
+    // isRunning / lastError are only mutated from @MainActor methods so they're safe.
+    // inputLevel / outputLevel are written directly from the real-time audio tap and
+    // are bridged through AppState with .receive(on: RunLoop.main) before any UI use.
+    @MainActor @Published private(set) var isRunning = false
+    @MainActor @Published private(set) var lastError: AudioEngineError?
     @Published private(set) var inputLevel: Float = 0
     @Published private(set) var outputLevel: Float = 0
-    @Published private(set) var lastError: AudioEngineError?
 
-    private let engine = AVAudioEngine()
-    private var inputTap: AVAudioNodeTapBlock?
-    private var outputTap: AVAudioNodeTapBlock?
-    private var levelTimer: Timer?
+    private var engine = AVAudioEngine()
+    private let engineQueue = DispatchQueue(label: "dev.pluggo.engine", qos: .userInteractive)
 
-    // Mixer nodes bookend the plugin chain.
-    // Future AU nodes will be inserted between these.
     let inputMixer = AVAudioMixerNode()
     let outputMixer = AVAudioMixerNode()
 
-    init() {
-        setupGraph()
-    }
-
-    // MARK: - Graph setup
-
-    private func setupGraph() {
-        engine.attach(inputMixer)
-        engine.attach(outputMixer)
-
-        let inputNode = engine.inputNode
-        let format = inputNode.outputFormat(forBus: 0)
-
-        // Input → inputMixer → outputMixer → mainMixer → output
-        engine.connect(inputNode, to: inputMixer, format: format)
-        engine.connect(inputMixer, to: outputMixer, format: format)
-        engine.connect(outputMixer, to: engine.mainMixerNode, format: format)
-
-        engine.prepare()
-    }
-
     // MARK: - Start / Stop
 
+    @MainActor
     func start() {
         guard !isRunning else { return }
+        buildGraph()
         do {
             try engine.start()
             isRunning = true
@@ -72,6 +51,7 @@ final class AudioEngine: ObservableObject {
         }
     }
 
+    @MainActor
     func stop() {
         guard isRunning else { return }
         stopMetering()
@@ -79,68 +59,71 @@ final class AudioEngine: ObservableObject {
         isRunning = false
     }
 
+    // MARK: - Graph
+
+    @MainActor
+    private func buildGraph() {
+        if engine.isRunning { engine.stop() }
+        engine = AVAudioEngine()
+        engine.attach(inputMixer)
+        engine.attach(outputMixer)
+
+        let inputNode = engine.inputNode
+        let format = inputNode.outputFormat(forBus: 0)
+
+        engine.connect(inputNode, to: inputMixer, format: format)
+        engine.connect(inputMixer, to: outputMixer, format: format)
+        engine.connect(outputMixer, to: engine.mainMixerNode, format: format)
+        engine.prepare()
+    }
+
     // MARK: - Device selection
 
-    /// Set the system input device by CoreAudio DeviceID.
+    @MainActor
     func setInputDevice(_ device: AudioDevice) throws {
-        try setDevice(device.id, scope: kAudioDevicePropertyScopeInput)
+        try setCoreAudioDevice(device.id, selector: kAudioHardwarePropertyDefaultInputDevice)
+        if isRunning { stop(); start() }
     }
 
-    /// Set the system output device by CoreAudio DeviceID.
+    @MainActor
     func setOutputDevice(_ device: AudioDevice) throws {
-        try setDevice(device.id, scope: kAudioDevicePropertyScopeOutput)
+        try setCoreAudioDevice(device.id, selector: kAudioHardwarePropertyDefaultOutputDevice)
+        if isRunning { stop(); start() }
     }
 
-    private func setDevice(_ deviceID: AudioDeviceID, scope: AudioObjectPropertyScope) throws {
-        // AVAudioEngine uses the system default device; we set it via CoreAudio
-        let selector: AudioObjectPropertySelector = scope == kAudioDevicePropertyScopeInput
-            ? kAudioHardwarePropertyDefaultInputDevice
-            : kAudioHardwarePropertyDefaultOutputDevice
-
+    private func setCoreAudioDevice(_ deviceID: AudioDeviceID, selector: AudioObjectPropertySelector) throws {
         var mutableID = deviceID
-        var propertyAddress = AudioObjectPropertyAddress(
+        var address = AudioObjectPropertyAddress(
             mSelector: selector,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
         let status = AudioObjectSetPropertyData(
             AudioObjectID(kAudioObjectSystemObject),
-            &propertyAddress,
-            0, nil,
+            &address, 0, nil,
             UInt32(MemoryLayout<AudioDeviceID>.size),
             &mutableID
         )
         guard status == noErr else { throw AudioEngineError.deviceNotFound }
-
-        // Reconnect the graph to pick up the new format
-        if isRunning {
-            stop()
-            setupGraph()
-            start()
-        } else {
-            setupGraph()
-        }
     }
 
     // MARK: - Level metering
 
     private func startMetering() {
-        // Install a tap on the input mixer to measure input level
+        // These closures run on AVAudioEngine's real-time audio thread.
+        // inputLevel / outputLevel are plain (non-actor-isolated) @Published vars,
+        // so we can write them directly here without any actor hop.
+        // AppState bridges them with .receive(on: RunLoop.main) before SwiftUI sees them.
         let inputFormat = inputMixer.outputFormat(forBus: 0)
         inputMixer.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { [weak self] buffer, _ in
             let level = buffer.rmsLevel(channel: 0)
-            Task { @MainActor [weak self] in
-                self?.inputLevel = level
-            }
+            self?.inputLevel = level
         }
 
-        // Install a tap on the output mixer to measure output level
         let outputFormat = outputMixer.outputFormat(forBus: 0)
         outputMixer.installTap(onBus: 0, bufferSize: 1024, format: outputFormat) { [weak self] buffer, _ in
             let level = buffer.rmsLevel(channel: 0)
-            Task { @MainActor [weak self] in
-                self?.outputLevel = level
-            }
+            self?.outputLevel = level
         }
     }
 
@@ -155,11 +138,10 @@ final class AudioEngine: ObservableObject {
 // MARK: - AVAudioPCMBuffer level helper
 
 private extension AVAudioPCMBuffer {
-    /// RMS level for a given channel, normalised to 0.0–1.0.
     func rmsLevel(channel: Int) -> Float {
-        guard let data = floatChannelData, channel < Int(format.channelCount), frameLength > 0 else {
-            return 0
-        }
+        guard let data = floatChannelData,
+              channel < Int(format.channelCount),
+              frameLength > 0 else { return 0 }
         let channelData = data[channel]
         let frameCount = Int(frameLength)
         var sum: Float = 0
@@ -167,8 +149,6 @@ private extension AVAudioPCMBuffer {
             let sample = channelData[i]
             sum += sample * sample
         }
-        let rms = sqrt(sum / Float(frameCount))
-        // Convert to a rough 0–1 range (clamp at 1)
-        return min(rms * 4, 1.0)
+        return min(sqrt(sum / Float(frameCount)) * 4, 1.0)
     }
 }

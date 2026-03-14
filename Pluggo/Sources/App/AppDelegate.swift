@@ -10,6 +10,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenuBar()
+        // Defer engine start slightly to ensure CoreAudio is fully ready
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            self.appState?.startEngine()
+        }
     }
 
     // MARK: - Menubar

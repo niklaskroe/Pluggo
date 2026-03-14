@@ -52,10 +52,13 @@ class AppState: ObservableObject {
     init() {
         // Bridge engine state → AppState
         engine.$isRunning
+            .receive(on: RunLoop.main)
             .assign(to: &$isEngineRunning)
         engine.$inputLevel
+            .receive(on: RunLoop.main)
             .assign(to: &$inputLevel)
         engine.$outputLevel
+            .receive(on: RunLoop.main)
             .assign(to: &$outputLevel)
 
         // Pick up default devices once the manager has enumerated them
@@ -67,9 +70,6 @@ class AppState: ObservableObject {
             .compactMap { $0 }
             .first()
             .assign(to: &$selectedOutputDevice)
-
-        // Auto-start the engine on launch
-        engine.start()
     }
 
     // MARK: - Engine control

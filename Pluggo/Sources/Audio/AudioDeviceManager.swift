@@ -16,6 +16,13 @@ final class AudioDeviceManager: ObservableObject {
     @Published private(set) var defaultInputDevice: AudioDevice?
     @Published private(set) var defaultOutputDevice: AudioDevice?
 
+    // Must be stored as an instance var - CoreAudio holds a pointer to this
+    private var devicesPropertyAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDevices,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain
+    )
+
     init() {
         refresh()
         listenForDeviceChanges()
@@ -25,47 +32,58 @@ final class AudioDeviceManager: ObservableObject {
 
     func refresh() {
         devices = fetchAllDevices()
-        defaultInputDevice = fetchDefaultDevice(scope: kAudioHardwarePropertyDefaultInputDevice)
-        defaultOutputDevice = fetchDefaultDevice(scope: kAudioHardwarePropertyDefaultOutputDevice)
+        defaultInputDevice = fetchDefaultDevice(selector: kAudioHardwarePropertyDefaultInputDevice)
+        defaultOutputDevice = fetchDefaultDevice(selector: kAudioHardwarePropertyDefaultOutputDevice)
     }
 
     var inputDevices: [AudioDevice] { devices.filter(\.hasInput) }
     var outputDevices: [AudioDevice] { devices.filter(\.hasOutput) }
 
+    // MARK: - Device change notifications
+
+    private func listenForDeviceChanges() {
+        AudioObjectAddPropertyListenerBlock(
+            AudioObjectID(kAudioObjectSystemObject),
+            &devicesPropertyAddress,
+            DispatchQueue.main
+        ) { [weak self] _, _ in
+            self?.refresh()
+        }
+    }
+
     // MARK: - CoreAudio queries
 
     private func fetchAllDevices() -> [AudioDevice] {
-        var propertyAddress = AudioObjectPropertyAddress(
+        var address = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDevices,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
-
         var dataSize: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &propertyAddress, 0, nil, &dataSize) == noErr else {
-            return []
-        }
+        guard AudioObjectGetPropertyDataSize(
+            AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &dataSize
+        ) == noErr else { return [] }
 
         let deviceCount = Int(dataSize) / MemoryLayout<AudioDeviceID>.size
         var deviceIDs = [AudioDeviceID](repeating: 0, count: deviceCount)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &propertyAddress, 0, nil, &dataSize, &deviceIDs) == noErr else {
-            return []
-        }
+        guard AudioObjectGetPropertyData(
+            AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &dataSize, &deviceIDs
+        ) == noErr else { return [] }
 
         return deviceIDs.compactMap { makeDevice(id: $0) }
     }
 
-    private func fetchDefaultDevice(scope: AudioObjectPropertySelector) -> AudioDevice? {
-        var propertyAddress = AudioObjectPropertyAddress(
-            mSelector: scope,
+    private func fetchDefaultDevice(selector: AudioObjectPropertySelector) -> AudioDevice? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: selector,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
         var deviceID: AudioDeviceID = kAudioDeviceUnknown
         var dataSize = UInt32(MemoryLayout<AudioDeviceID>.size)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &propertyAddress, 0, nil, &dataSize, &deviceID) == noErr else {
-            return nil
-        }
+        guard AudioObjectGetPropertyData(
+            AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &dataSize, &deviceID
+        ) == noErr else { return nil }
         return makeDevice(id: deviceID)
     }
 
@@ -80,51 +98,33 @@ final class AudioDeviceManager: ObservableObject {
     }
 
     private func deviceName(id: AudioDeviceID) -> String? {
-        var propertyAddress = AudioObjectPropertyAddress(
+        var address = AudioObjectPropertyAddress(
             mSelector: kAudioDevicePropertyDeviceNameCFString,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
         var name: Unmanaged<CFString>?
         var dataSize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-        guard AudioObjectGetPropertyData(id, &propertyAddress, 0, nil, &dataSize, &name) == noErr,
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &dataSize, &name) == noErr,
               let name else { return nil }
         return name.takeRetainedValue() as String
     }
 
     private func channelCount(id: AudioDeviceID, scope: AudioObjectPropertyScope) -> Int {
-        var propertyAddress = AudioObjectPropertyAddress(
+        var address = AudioObjectPropertyAddress(
             mSelector: kAudioDevicePropertyStreamConfiguration,
             mScope: scope,
             mElement: kAudioObjectPropertyElementMain
         )
         var dataSize: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(id, &propertyAddress, 0, nil, &dataSize) == noErr, dataSize > 0 else {
-            return 0
-        }
+        guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &dataSize) == noErr,
+              dataSize > 0 else { return 0 }
+
         let bufferList = UnsafeMutablePointer<AudioBufferList>.allocate(capacity: Int(dataSize))
         defer { bufferList.deallocate() }
-        guard AudioObjectGetPropertyData(id, &propertyAddress, 0, nil, &dataSize, bufferList) == noErr else {
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &dataSize, bufferList) == noErr else {
             return 0
         }
-        let ablPtr = UnsafeMutableAudioBufferListPointer(bufferList)
-        return ablPtr.reduce(0) { $0 + Int($1.mNumberChannels) }
-    }
-
-    // MARK: - Device change notifications
-
-    private func listenForDeviceChanges() {
-        var propertyAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDevices,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        AudioObjectAddPropertyListenerBlock(
-            AudioObjectID(kAudioObjectSystemObject),
-            &propertyAddress,
-            DispatchQueue.main
-        ) { [weak self] _, _ in
-            self?.refresh()
-        }
+        return UnsafeMutableAudioBufferListPointer(bufferList).reduce(0) { $0 + Int($1.mNumberChannels) }
     }
 }
