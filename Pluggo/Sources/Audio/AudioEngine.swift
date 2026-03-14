@@ -166,6 +166,13 @@ final class AudioEngine: ObservableObject {
         pluginNodes[id]?.auAudioUnit.shouldBypassEffect = !enabled
     }
 
+    /// Returns the live AVAudioUnit node for a given plugin slot ID.
+    /// Used by the UI to pass the node to AUEditorView for view controller hosting.
+    @MainActor
+    func pluginNode(for id: UUID) -> AVAudioUnit? {
+        pluginNodes[id]
+    }
+
     @MainActor
     func reorderPlugins(ids: [UUID]) {
         guard ids.sorted(by: { $0.uuidString < $1.uuidString }) ==

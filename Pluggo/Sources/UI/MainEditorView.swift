@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 struct MainEditorView: View {
@@ -6,8 +7,9 @@ struct MainEditorView: View {
     var body: some View {
         Group {
             if let selectedID = state.selectedPluginID,
-               let plugin = state.plugins.first(where: { $0.id == selectedID }) {
-                PluginEditorPlaceholder(plugin: plugin)
+               let plugin = state.plugins.first(where: { $0.id == selectedID }),
+               let avUnit = state.engine.pluginNode(for: selectedID) {
+                PluginEditorView(plugin: plugin, avUnit: avUnit)
             } else {
                 noSelectionView
             }
@@ -31,12 +33,16 @@ struct MainEditorView: View {
     }
 }
 
-struct PluginEditorPlaceholder: View {
+// MARK: - Plugin editor with header + AU view
+
+struct PluginEditorView: View {
     let plugin: PluginSlot
+    let avUnit: AVAudioUnit
+    @EnvironmentObject var state: AppState
 
     var body: some View {
         VStack(spacing: 0) {
-            // Plugin header
+            // Header bar
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(plugin.name)
@@ -46,11 +52,13 @@ struct PluginEditorPlaceholder: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                // Bypass button
-                Toggle(isOn: .constant(plugin.isEnabled)) {
-                    Text("Active")
-                        .font(.caption)
-                }
+                Toggle(
+                    plugin.isEnabled ? "Active" : "Bypassed",
+                    isOn: Binding(
+                        get: { plugin.isEnabled },
+                        set: { state.setPluginEnabled(id: plugin.id, enabled: $0) }
+                    )
+                )
                 .toggleStyle(.button)
                 .controlSize(.small)
             }
@@ -59,19 +67,11 @@ struct PluginEditorPlaceholder: View {
             .background(.bar)
             .overlay(alignment: .bottom) { Divider() }
 
-            // Plugin editor area (will host NSView from AUv3 later)
-            VStack(spacing: 12) {
-                Image(systemName: "puzzlepiece.extension")
-                    .font(.system(size: 36))
-                    .foregroundStyle(.tertiary)
-                Text("Plugin editor will appear here")
-                    .font(.callout)
-                    .foregroundStyle(.tertiary)
-                Text("AU view hosting comes in a future step")
-                    .font(.caption)
-                    .foregroundStyle(.quaternary)
+            // AU native editor
+            ScrollView([.horizontal, .vertical]) {
+                AUEditorView(avUnit: avUnit)
+                    .padding(8)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

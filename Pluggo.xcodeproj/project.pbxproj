@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		034FBF46E9E0F0EB65499ED0 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA71496E054F7B0E975D36A /* AudioDeviceManager.swift */; };
+		1250F366F5AFAF1DBFB2CDDC /* AUEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B628ACF94E5EB8C3279B0B39 /* AUEditorView.swift */; };
 		353FE1CCA640A11ABF62F017 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1739BF3603D666AAF198B4 /* AppState.swift */; };
 		413BEE241A88783941A60216 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0FF3D6221429760ABAC985 /* ContentView.swift */; };
 		43FCC630FD7413DA74994F34 /* PluggoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7FBFC362DCF8B9D1D524FB4 /* PluggoApp.swift */; };
@@ -28,6 +29,7 @@
 		76C5BD2F09ADC249D9A84F26 /* AUPluginScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AUPluginScanner.swift; sourceTree = "<group>"; };
 		9C0FF3D6221429760ABAC985 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A1E78A6452543A3FB96F0742 /* PluginChainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginChainView.swift; sourceTree = "<group>"; };
+		B628ACF94E5EB8C3279B0B39 /* AUEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AUEditorView.swift; sourceTree = "<group>"; };
 		B7FBFC362DCF8B9D1D524FB4 /* PluggoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluggoApp.swift; sourceTree = "<group>"; };
 		C9B6645D8158C9F016F4897B /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
 		CE1739BF3603D666AAF198B4 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
@@ -86,6 +88,7 @@
 		F349471DA19473C570536201 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				B628ACF94E5EB8C3279B0B39 /* AUEditorView.swift */,
 				2D939D20FADA6C01BAAC7AFB /* BottomBarView.swift */,
 				9C0FF3D6221429760ABAC985 /* ContentView.swift */,
 				F8D33F2DD6544AC7D31BF945 /* MainEditorView.swift */,
@@ -154,6 +157,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1250F366F5AFAF1DBFB2CDDC /* AUEditorView.swift in Sources */,
 				EF2DF59F9FBBF344315A9CF0 /* AUPluginScanner.swift in Sources */,
 				94BDEAC4A6E08189FC98116B /* AppDelegate.swift in Sources */,
 				353FE1CCA640A11ABF62F017 /* AppState.swift in Sources */,
