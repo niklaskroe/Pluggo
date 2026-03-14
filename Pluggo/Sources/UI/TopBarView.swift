@@ -80,7 +80,9 @@ struct DevicePickerView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .tracking(1)
-                .frame(width: 20)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: 24, alignment: .leading)
 
             LevelMeterView(level: level, color: color)
                 .frame(width: 4, height: 20)
