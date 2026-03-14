@@ -63,8 +63,7 @@ final class AudioEngine: ObservableObject {
             let inFmt = engine.inputNode.outputFormat(forBus: 0)
             let outFmt = engine.outputNode.inputFormat(forBus: 0)
             logger.debug("started — in: \(inFmt.sampleRate)Hz \(inFmt.channelCount)ch, out: \(outFmt.sampleRate)Hz \(outFmt.channelCount)ch")
-            logger.debug("inputNode device: \(self.currentDeviceID(for: self.engine.inputNode))")
-            logger.debug("outputNode device: \(self.currentDeviceID(for: self.engine.outputNode))")
+            logger.debug("inputNode device: \(self.currentDeviceID(for: self.engine.inputNode)), outputNode device: \(self.currentDeviceID(for: self.engine.outputNode))")
         } catch {
             logger.error("start failed: \(error)")
             lastError = .engineStartFailed(error)
@@ -322,21 +321,10 @@ final class AudioEngine: ObservableObject {
 
     // MARK: - Level metering
 
-    // Count of tap callbacks — used to throttle diagnostic logging
-    private var tapCallbackCount = 0
-
     private func startMetering() {
-        tapCallbackCount = 0
         inputMixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
             guard let self else { return }
-            let level = buffer.rmsLevel(channel: 0)
-            self.inputLevel = level
-            // Log first 5 callbacks so we can confirm tap is firing and check buffer content
-            let count = self.tapCallbackCount
-            if count < 5 {
-                self.tapCallbackCount += 1
-                logger.debug("inputTap[\(count)]: frameLength=\(buffer.frameLength) channels=\(buffer.format.channelCount) rms=\(level)")
-            }
+            self.inputLevel = buffer.rmsLevel(channel: 0)
         }
         outputMixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
             guard let self else { return }
