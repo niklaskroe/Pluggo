@@ -144,10 +144,40 @@ final class AudioEngine: ObservableObject {
             engine.attach(avUnit)
             pluginNodes[id] = avUnit
             pluginOrder.append(id)
-            restart()
+
+            if isRunning {
+                // Reconnect the chain live — without stopping the engine.
+                // This avoids killing out-of-process AUv3 XPC view bridges (e.g. UA plugins).
+                reconnectChainLive()
+            } else {
+                restart()
+            }
         } catch {
             lastError = .pluginLoadFailed(description.name)
         }
+    }
+
+    /// Reconnects all nodes in the graph while the engine keeps running.
+    /// Tears down existing connections from inputMixer onward, then rebuilds.
+    @MainActor
+    private func reconnectChainLive() {
+        let nodes: [AVAudioNode] = pluginOrder.compactMap { pluginNodes[$0] }
+
+        // Disconnect everything downstream of inputMixer.
+        engine.disconnectNodeOutput(inputMixer)
+        for node in nodes { engine.disconnectNodeOutput(node) }
+
+        // Reconnect the full chain.
+        if nodes.isEmpty {
+            engine.connect(inputMixer, to: engine.mainMixerNode, format: nil)
+        } else {
+            engine.connect(inputMixer, to: nodes[0], format: nil)
+            for i in 0..<(nodes.count - 1) {
+                engine.connect(nodes[i], to: nodes[i + 1], format: nil)
+            }
+            engine.connect(nodes[nodes.count - 1], to: engine.mainMixerNode, format: nil)
+        }
+        logger.debug("reconnectChainLive: \(nodes.count) plugin(s) in chain")
     }
 
     @MainActor
