@@ -67,6 +67,9 @@ class AppState: ObservableObject {
             .compactMap { $0 }
             .first()
             .assign(to: &$selectedOutputDevice)
+
+        // Auto-start the engine on launch
+        engine.start()
     }
 
     // MARK: - Engine control
