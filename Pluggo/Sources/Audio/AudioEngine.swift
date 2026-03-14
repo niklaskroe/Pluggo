@@ -1,6 +1,9 @@
 import AVFoundation
 import CoreAudio
 import Foundation
+import os.log
+
+private let logger = Logger(subsystem: "dev.pluggo", category: "AudioEngine")
 
 /// Errors that can occur during audio engine operation.
 enum AudioEngineError: LocalizedError {
@@ -33,6 +36,11 @@ final class AudioEngine: ObservableObject {
     let inputMixer = AVAudioMixerNode()
     let outputMixer = AVAudioMixerNode()
 
+    // Desired device IDs — applied to a fresh engine before start.
+    // nil means use the system default.
+    var desiredInputDeviceID: AudioDeviceID?
+    var desiredOutputDeviceID: AudioDeviceID?
+
     // Ordered list of plugin slot IDs currently in the chain
     @MainActor private(set) var pluginOrder: [UUID] = []
     // Maps slot ID → loaded AVAudioUnit node
@@ -44,6 +52,7 @@ final class AudioEngine: ObservableObject {
 
     @MainActor
     func start() {
+        logger.debug("start() called, isRunning=\(self.isRunning)")
         guard !isRunning else { return }
         buildGraph()
         do {
@@ -51,7 +60,13 @@ final class AudioEngine: ObservableObject {
             isRunning = true
             lastError = nil
             startMetering()
+            let inFmt = engine.inputNode.outputFormat(forBus: 0)
+            let outFmt = engine.outputNode.inputFormat(forBus: 0)
+            logger.debug("started — in: \(inFmt.sampleRate)Hz \(inFmt.channelCount)ch, out: \(outFmt.sampleRate)Hz \(outFmt.channelCount)ch")
+            logger.debug("inputNode device: \(self.currentDeviceID(for: self.engine.inputNode))")
+            logger.debug("outputNode device: \(self.currentDeviceID(for: self.engine.outputNode))")
         } catch {
+            logger.error("start failed: \(error)")
             lastError = .engineStartFailed(error)
             isRunning = false
         }
@@ -77,26 +92,54 @@ final class AudioEngine: ObservableObject {
         // Re-attach any existing plugin nodes
         for node in pluginNodes.values { engine.attach(node) }
 
-        let inputNode = engine.inputNode
-        let format = inputNode.outputFormat(forBus: 0)
+        // Connect with nil format — let AVAudioEngine negotiate hardware formats automatically.
+        // Specifying a format before the engine is running risks getting 0-channel or mismatched formats.
+        engine.connect(engine.inputNode, to: inputMixer, format: nil)
+        rebuildChain()
 
-        engine.connect(inputNode, to: inputMixer, format: format)
-        rebuildChain(format: format)
+        // Apply desired devices BEFORE starting.
+        // Must be done after prepare() so the AUHAL is allocated but before start().
         engine.prepare()
+        applyDesiredDevices()
+    }
+
+    /// Applies the stored desired input/output device IDs to the AUHAL.
+    /// Call this after engine.prepare() and before engine.start().
+    @MainActor
+    private func applyDesiredDevices() {
+        if let deviceID = desiredInputDeviceID, let au = engine.inputNode.audioUnit {
+            logger.debug("applyDesiredDevices: input → \(deviceID)")
+            applyDevice(deviceID, on: au, label: "input")
+        }
+        if let deviceID = desiredOutputDeviceID, let au = engine.outputNode.audioUnit {
+            logger.debug("applyDesiredDevices: output → \(deviceID)")
+            applyDevice(deviceID, on: au, label: "output")
+        }
+    }
+
+    private func applyDevice(_ deviceID: AudioDeviceID, on au: AudioUnit, label: String) {
+        var mutableID = deviceID
+        let status = AudioUnitSetProperty(
+            au,
+            kAudioOutputUnitProperty_CurrentDevice,
+            kAudioUnitScope_Global,
+            0,
+            &mutableID,
+            UInt32(MemoryLayout<AudioDeviceID>.size)
+        )
+        if status == noErr {
+            logger.debug("applyDevice[\(label)]: set to \(deviceID) OK")
+        } else {
+            logger.error("applyDevice[\(label)]: failed status=\(status) for device \(deviceID)")
+        }
     }
 
     /// Reconnects the full chain: inputMixer → plugins (in order) → outputMixer → mainMixer.
     @MainActor
-    private func rebuildChain(format: AVAudioFormat? = nil) {
-        let fmt = format ?? inputMixer.outputFormat(forBus: 0)
-
-        // Disconnect outputMixer from downstream first
+    private func rebuildChain() {
+        // Disconnect everything downstream
         engine.disconnectNodeOutput(outputMixer)
-
-        // Disconnect inputMixer from whatever was downstream
         engine.disconnectNodeOutput(inputMixer)
-
-        // Disconnect all plugin nodes from downstream
         for node in pluginNodes.values {
             engine.disconnectNodeOutput(node)
         }
@@ -105,16 +148,16 @@ final class AudioEngine: ObservableObject {
         let nodes: [AVAudioNode] = pluginOrder.compactMap { pluginNodes[$0] }
 
         if nodes.isEmpty {
-            engine.connect(inputMixer, to: outputMixer, format: fmt)
+            engine.connect(inputMixer, to: outputMixer, format: nil)
         } else {
-            engine.connect(inputMixer, to: nodes[0], format: fmt)
+            engine.connect(inputMixer, to: nodes[0], format: nil)
             for i in 0..<(nodes.count - 1) {
-                engine.connect(nodes[i], to: nodes[i + 1], format: fmt)
+                engine.connect(nodes[i], to: nodes[i + 1], format: nil)
             }
-            engine.connect(nodes[nodes.count - 1], to: outputMixer, format: fmt)
+            engine.connect(nodes[nodes.count - 1], to: outputMixer, format: nil)
         }
 
-        engine.connect(outputMixer, to: engine.mainMixerNode, format: fmt)
+        engine.connect(outputMixer, to: engine.mainMixerNode, format: nil)
     }
 
     // MARK: - Plugin chain management
@@ -191,46 +234,113 @@ final class AudioEngine: ObservableObject {
         pluginNodes[id]?.auAudioUnit.shouldBypassEffect = !enabled
     }
 
+    /// Updates the chain order to match the given ID sequence and reconnects.
+    @MainActor
+    func reorderPlugins(ids: [UUID]) {
+        guard ids.sorted(by: { $0.uuidString < $1.uuidString }) ==
+              pluginOrder.sorted(by: { $0.uuidString < $1.uuidString }) else { return }
+        pluginOrder = ids
+        let wasRunning = isRunning
+        if wasRunning { stopMetering(); engine.stop() }
+        rebuildChain()
+        if wasRunning {
+            do {
+                try engine.start()
+                startMetering()
+            } catch {
+                lastError = .engineStartFailed(error)
+                isRunning = false
+            }
+        }
+    }
+
     // MARK: - Device selection
 
     @MainActor
     func setInputDevice(_ device: AudioDevice) throws {
-        try setCoreAudioDevice(device.id, selector: kAudioHardwarePropertyDefaultInputDevice)
-        if isRunning { stop(); start() }
+        logger.debug("setInputDevice: \(device.name) (id=\(device.id))")
+        desiredInputDeviceID = device.id
+        restartIfRunning()
     }
 
     @MainActor
     func setOutputDevice(_ device: AudioDevice) throws {
-        try setCoreAudioDevice(device.id, selector: kAudioHardwarePropertyDefaultOutputDevice)
-        if isRunning { stop(); start() }
+        logger.debug("setOutputDevice: \(device.name) (id=\(device.id))")
+        desiredOutputDeviceID = device.id
+        restartIfRunning()
     }
 
-    private func setCoreAudioDevice(_ deviceID: AudioDeviceID, selector: AudioObjectPropertySelector) throws {
+    /// Stops, rebuilds the graph (applying desired devices), and restarts.
+    @MainActor
+    private func restartIfRunning() {
+        guard isRunning else { return }
+        stopMetering()
+        engine.stop()
+        isRunning = false
+        buildGraph()
+        do {
+            try engine.start()
+            isRunning = true
+            startMetering()
+            let inFmt = engine.inputNode.outputFormat(forBus: 0)
+            let outFmt = engine.outputNode.inputFormat(forBus: 0)
+            logger.debug("restarted — in: \(inFmt.sampleRate)Hz \(inFmt.channelCount)ch, out: \(outFmt.sampleRate)Hz \(outFmt.channelCount)ch")
+            logger.debug("inputNode device: \(self.currentDeviceID(for: self.engine.inputNode))")
+            logger.debug("outputNode device: \(self.currentDeviceID(for: self.engine.outputNode))")
+        } catch {
+            logger.error("restart failed: \(error)")
+            lastError = .engineStartFailed(error)
+            isRunning = false
+        }
+    }
+
+    private func setAudioUnitDevice(_ deviceID: AudioDeviceID, on au: AudioUnit) throws {
         var mutableID = deviceID
-        var address = AudioObjectPropertyAddress(
-            mSelector: selector,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
+        let status = AudioUnitSetProperty(
+            au,
+            kAudioOutputUnitProperty_CurrentDevice,
+            kAudioUnitScope_Global,
+            0,
+            &mutableID,
+            UInt32(MemoryLayout<AudioDeviceID>.size)
         )
-        let status = AudioObjectSetPropertyData(
-            AudioObjectID(kAudioObjectSystemObject),
-            &address, 0, nil,
-            UInt32(MemoryLayout<AudioDeviceID>.size),
-            &mutableID
-        )
+        logger.debug("AudioUnitSetProperty status: \(status) (noErr=\(noErr))")
         guard status == noErr else { throw AudioEngineError.deviceNotFound }
+    }
+
+    private func currentDeviceID(for node: AVAudioNode) -> AudioDeviceID {
+        let au: AudioUnit?
+        if let inputNode = node as? AVAudioInputNode { au = inputNode.audioUnit }
+        else if let outputNode = node as? AVAudioOutputNode { au = outputNode.audioUnit }
+        else { return 0 }
+        guard let au else { return 0 }
+        var deviceID: AudioDeviceID = 0
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        AudioUnitGetProperty(au, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &deviceID, &size)
+        return deviceID
     }
 
     // MARK: - Level metering
 
+    // Count of tap callbacks — used to throttle diagnostic logging
+    private var tapCallbackCount = 0
+
     private func startMetering() {
-        let inputFormat = inputMixer.outputFormat(forBus: 0)
-        inputMixer.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { [weak self] buffer, _ in
-            self?.inputLevel = buffer.rmsLevel(channel: 0)
+        tapCallbackCount = 0
+        inputMixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+            guard let self else { return }
+            let level = buffer.rmsLevel(channel: 0)
+            self.inputLevel = level
+            // Log first 5 callbacks so we can confirm tap is firing and check buffer content
+            let count = self.tapCallbackCount
+            if count < 5 {
+                self.tapCallbackCount += 1
+                logger.debug("inputTap[\(count)]: frameLength=\(buffer.frameLength) channels=\(buffer.format.channelCount) rms=\(level)")
+            }
         }
-        let outputFormat = outputMixer.outputFormat(forBus: 0)
-        outputMixer.installTap(onBus: 0, bufferSize: 1024, format: outputFormat) { [weak self] buffer, _ in
-            self?.outputLevel = buffer.rmsLevel(channel: 0)
+        outputMixer.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+            guard let self else { return }
+            self.outputLevel = buffer.rmsLevel(channel: 0)
         }
     }
 

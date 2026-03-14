@@ -65,15 +65,36 @@ class AppState: ObservableObject {
             .receive(on: RunLoop.main)
             .assign(to: &$outputLevel)
 
-        // Pick up default devices once the manager has enumerated them
+        // Pick up default devices once the manager has enumerated them.
+        // Also propagate to the engine so the correct device is used on first start.
         deviceManager.$defaultInputDevice
             .compactMap { $0 }
             .first()
-            .assign(to: &$selectedInputDevice)
+            .sink { [weak self] (device: AudioDevice) in
+                guard let self else { return }
+                self.selectedInputDevice = device
+                // Pre-configure engine with the default input device before start
+                self.engine.desiredInputDeviceID = device.id
+            }
+            .store(in: &cancellables)
         deviceManager.$defaultOutputDevice
             .compactMap { $0 }
             .first()
-            .assign(to: &$selectedOutputDevice)
+            .sink { [weak self] (device: AudioDevice) in
+                guard let self else { return }
+                self.selectedOutputDevice = device
+                self.engine.desiredOutputDeviceID = device.id
+            }
+            .store(in: &cancellables)
+        deviceManager.$defaultOutputDevice
+            .compactMap { $0 }
+            .first()
+            .sink { [weak self] device in
+                guard let self else { return }
+                self.selectedOutputDevice = device
+                self.engine.desiredOutputDeviceID = device.id
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - Plugin chain
@@ -95,6 +116,11 @@ class AppState: ObservableObject {
         engine.removePlugin(id: id)
         plugins.removeAll { $0.id == id }
         if selectedPluginID == id { selectedPluginID = plugins.last?.id }
+    }
+
+    func movePlugins(from source: IndexSet, to destination: Int) {
+        plugins.move(fromOffsets: source, toOffset: destination)
+        engine.reorderPlugins(ids: plugins.map(\.id))
     }
 
     func setPluginEnabled(id: UUID, enabled: Bool) {
