@@ -94,12 +94,57 @@ final class AudioEngine: ObservableObject {
         // Re-attach any existing plugin nodes
         for node in pluginNodes.values { engine.attach(node) }
 
-        rebuildChain()
+        // Build chain WITHOUT touching inputNode yet — inputNode is lazily initialized
+        // and accessing it before prepare() causes -10877 (FailedInitialization).
+        // We connect inputNode after prepare() but before start().
+        buildPluginChain()
 
-        // Apply desired devices BEFORE starting.
-        // Must be done after prepare() so the AUHAL is allocated but before start().
+        // prepare() allocates the AUHAL units with the system default device
         engine.prepare()
+
+        // NOW connect inputNode — AUHAL is allocated, device context is established
+        connectInputNode()
+
+        // Override input device if requested
         applyDesiredDevices()
+    }
+
+    /// Connects inputNode into the front of the chain (or directly to outputMixer if no plugins).
+    @MainActor
+    private func connectInputNode() {
+        let nodes: [AVAudioNode] = pluginOrder.compactMap { pluginNodes[$0] }
+        let firstNode: AVAudioNode = nodes.first ?? outputMixer
+        engine.connect(engine.inputNode, to: firstNode, format: nil)
+        logger.debug("connectInputNode → \(type(of: firstNode))")
+    }
+
+    /// Reconnects only the plugin-to-plugin and plugin-to-outputMixer segments.
+    /// Does NOT touch inputNode (call connectInputNode separately).
+    @MainActor
+    private func buildPluginChain() {
+        engine.disconnectNodeOutput(outputMixer)
+        for node in pluginNodes.values {
+            engine.disconnectNodeOutput(node)
+        }
+
+        let nodes: [AVAudioNode] = pluginOrder.compactMap { pluginNodes[$0] }
+
+        if !nodes.isEmpty {
+            for i in 0..<(nodes.count - 1) {
+                engine.connect(nodes[i], to: nodes[i + 1], format: nil)
+            }
+            engine.connect(nodes[nodes.count - 1], to: outputMixer, format: nil)
+        }
+
+        engine.connect(outputMixer, to: engine.mainMixerNode, format: nil)
+    }
+
+    /// Full chain reconnect for when engine is already running (plugin add/remove/reorder).
+    @MainActor
+    private func rebuildChain() {
+        engine.disconnectNodeOutput(engine.inputNode)
+        buildPluginChain()
+        connectInputNode()
     }
 
     /// Applies the stored desired input/output device IDs to the AUHAL.
@@ -133,33 +178,6 @@ final class AudioEngine: ObservableObject {
         } else {
             logger.error("applyDevice[\(label)]: failed status=\(status) for device \(deviceID)")
         }
-    }
-
-    /// Reconnects the full chain: inputNode → [plugins] → outputMixer → mainMixerNode.
-    @MainActor
-    private func rebuildChain() {
-        // Disconnect everything
-        engine.disconnectNodeOutput(outputMixer)
-        for node in pluginNodes.values {
-            engine.disconnectNodeOutput(node)
-        }
-        // Also disconnect inputNode's existing connections
-        engine.disconnectNodeOutput(engine.inputNode)
-
-        // Build the ordered node sequence
-        let nodes: [AVAudioNode] = pluginOrder.compactMap { pluginNodes[$0] }
-
-        if nodes.isEmpty {
-            engine.connect(engine.inputNode, to: outputMixer, format: nil)
-        } else {
-            engine.connect(engine.inputNode, to: nodes[0], format: nil)
-            for i in 0..<(nodes.count - 1) {
-                engine.connect(nodes[i], to: nodes[i + 1], format: nil)
-            }
-            engine.connect(nodes[nodes.count - 1], to: outputMixer, format: nil)
-        }
-
-        engine.connect(outputMixer, to: engine.mainMixerNode, format: nil)
     }
 
     // MARK: - Plugin chain management
