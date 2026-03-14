@@ -216,25 +216,11 @@ final class AudioEngine: ObservableObject {
     // MARK: - Level metering
 
     private func installTap() {
-        var n = 0
         engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
             guard let self else { return }
             let level = buffer.rmsLevel(channel: 0)
             self.inputLevel = level
             self.outputLevel = level
-            n += 1
-            if n % 10 == 0 {
-                var peak: Float = 0
-                if let data = buffer.floatChannelData {
-                    for ch in 0..<Int(buffer.format.channelCount) {
-                        for i in 0..<Int(buffer.frameLength) {
-                            let v = abs(data[ch][i])
-                            if v > peak { peak = v }
-                        }
-                    }
-                }
-                logger.debug("tap[\(n)]: ch=\(buffer.format.channelCount) frames=\(buffer.frameLength) peak=\(peak) rms=\(level)")
-            }
         }
     }
 
