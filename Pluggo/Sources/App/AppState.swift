@@ -48,7 +48,7 @@ class AppState: ObservableObject {
     @Published var isMetronomeOn: Bool = false
     @Published var bpm: Double = 120
     @Published var isMuted: Bool = false {
-        didSet { engine.outputMixer.outputVolume = isMuted ? 0 : 1 }
+        didSet { engine.masterVolume = isMuted ? 0 : 1 }
     }
 
     private var cancellables = Set<AnyCancellable>()
