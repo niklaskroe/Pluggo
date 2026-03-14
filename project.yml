@@ -28,5 +28,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.pluggo.app
         INFOPLIST_FILE: Pluggo/Resources/Info.plist
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+        CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION: YES
     entitlements:
       path: Pluggo/Resources/Pluggo.entitlements
