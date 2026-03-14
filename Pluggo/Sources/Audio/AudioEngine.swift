@@ -21,9 +21,10 @@ enum AudioEngineError: LocalizedError {
 
 /// Drives AVAudioEngine.
 ///
-/// Graph (no plugins):  inputNode → mainMixerNode → outputNode
-/// Graph (with plugins): inputNode → plugin[0] → … → plugin[n] → mainMixerNode → outputNode
+/// Graph (no plugins):  inputNode(mono) → inputMixer(stereo) → mainMixerNode → outputNode
+/// Graph (with plugins): inputNode(mono) → inputMixer(stereo) → plugin[0] → … → plugin[n] → mainMixerNode → outputNode
 ///
+/// inputMixer performs the mono→stereo upmix so plugins always receive a stereo signal.
 /// NOT @MainActor so tap callbacks run without Swift 6 actor-isolation asserts on the audio thread.
 final class AudioEngine: ObservableObject {
     @MainActor @Published private(set) var isRunning = false
@@ -42,6 +43,10 @@ final class AudioEngine: ObservableObject {
 
     @MainActor private(set) var pluginOrder: [UUID] = []
     @MainActor private var pluginNodes: [UUID: AVAudioUnit] = [:]
+
+    // Persists across engine rebuilds; re-attached in buildGraph().
+    // Performs mono→stereo upmix so the plugin chain always sees stereo.
+    private let inputMixer = AVAudioMixerNode()
 
     private var engine = AVAudioEngine()
 
@@ -82,7 +87,8 @@ final class AudioEngine: ObservableObject {
     private func buildGraph() {
         engine = AVAudioEngine()
 
-        // Re-attach any existing plugin nodes
+        // Attach inputMixer and all plugin nodes
+        engine.attach(inputMixer)
         for node in pluginNodes.values { engine.attach(node) }
 
         // Connect the chain. inputNode is accessed only here, after the engine is fresh.
@@ -98,31 +104,26 @@ final class AudioEngine: ObservableObject {
     private func connectChain() {
         let nodes: [AVAudioNode] = pluginOrder.compactMap { pluginNodes[$0] }
 
-        // Determine the input format: mono from channel 0 of inputNode.
-        // The EVO4 exposes 4 input channels; we only need 1 (guitar on ch0).
-        // Requesting a mono format prevents silent 4→2 downmix failures.
+        // inputNode → inputMixer: explicit mono format to avoid silent 4ch→2ch negotiation failure.
+        // inputMixer then upmixes to stereo for the plugin chain.
         let hwFormat = engine.inputNode.inputFormat(forBus: 0)
-        let monoFormat = AVAudioFormat(
-            standardFormatWithSampleRate: hwFormat.sampleRate,
-            channels: 1
-        )!
+        let monoFormat = AVAudioFormat(standardFormatWithSampleRate: hwFormat.sampleRate, channels: 1)!
+        engine.connect(engine.inputNode, to: inputMixer, fromBus: 0, toBus: 0, format: monoFormat)
 
         if nodes.isEmpty {
-            // Direct: inputNode → mainMixerNode
-            engine.connect(engine.inputNode, to: engine.mainMixerNode,
-                           fromBus: 0, toBus: 0, format: monoFormat)
-            logger.debug("connectChain: inputNode → mainMixerNode (mono \(hwFormat.sampleRate)Hz)")
+            // inputMixer → mainMixerNode
+            engine.connect(inputMixer, to: engine.mainMixerNode, format: nil)
+            logger.debug("connectChain: inputNode → inputMixer → mainMixerNode (\(hwFormat.sampleRate)Hz)")
         } else {
-            // inputNode → plugin[0]
-            engine.connect(engine.inputNode, to: nodes[0],
-                           fromBus: 0, toBus: 0, format: monoFormat)
+            // inputMixer → plugin[0]
+            engine.connect(inputMixer, to: nodes[0], format: nil)
             // plugin[i] → plugin[i+1]
             for i in 0..<(nodes.count - 1) {
                 engine.connect(nodes[i], to: nodes[i + 1], format: nil)
             }
             // plugin[last] → mainMixerNode
             engine.connect(nodes[nodes.count - 1], to: engine.mainMixerNode, format: nil)
-            logger.debug("connectChain: inputNode → \(nodes.count) plugin(s) → mainMixerNode")
+            logger.debug("connectChain: inputNode → inputMixer → \(nodes.count) plugin(s) → mainMixerNode")
         }
     }
 
