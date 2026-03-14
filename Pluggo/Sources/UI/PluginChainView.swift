@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PluginChainView: View {
     @EnvironmentObject var state: AppState
+    @State private var showingPluginBrowser = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -12,7 +13,7 @@ struct PluginChainView: View {
                     .foregroundStyle(.secondary)
                     .tracking(1.5)
                 Spacer()
-                Button(action: { /* add plugin */ }) {
+                Button(action: { showingPluginBrowser = true }) {
                     Image(systemName: "plus")
                         .font(.system(size: 12, weight: .medium))
                 }
@@ -70,6 +71,10 @@ struct PluginChainView: View {
         }
         .frame(width: 220)
         .background(.background)
+        .sheet(isPresented: $showingPluginBrowser) {
+            PluginBrowserView()
+                .environmentObject(state)
+        }
     }
 
     private var emptyState: some View {
@@ -88,6 +93,146 @@ struct PluginChainView: View {
         .padding(.vertical, 40)
     }
 }
+
+// MARK: - Plugin Browser Sheet
+
+struct PluginBrowserView: View {
+    @EnvironmentObject var state: AppState
+    @Environment(\.dismiss) private var dismiss
+    @State private var searchText = ""
+    @State private var selectedType = "All"
+
+    private var scanner: AUPluginScanner { state.pluginScanner }
+
+    private var typeFilters: [String] {
+        let types = Set(scanner.plugins.map(\.typeName)).sorted()
+        return ["All"] + types
+    }
+
+    private var filtered: [AUPluginDescription] {
+        scanner.plugins.filter { plugin in
+            let matchesType = selectedType == "All" || plugin.typeName == selectedType
+            let matchesSearch = searchText.isEmpty
+                || plugin.name.localizedCaseInsensitiveContains(searchText)
+                || plugin.manufacturer.localizedCaseInsensitiveContains(searchText)
+            return matchesType && matchesSearch
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Title bar
+            HStack {
+                Text("Add Plugin")
+                    .font(.headline)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.escape)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+            .background(.bar)
+            .overlay(alignment: .bottom) { Divider() }
+
+            // Search + type filter
+            VStack(spacing: 8) {
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField("Search plugins…", text: $searchText)
+                        .textFieldStyle(.plain)
+                }
+                .padding(8)
+                .background(Color(NSColor.controlBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(typeFilters, id: \.self) { type in
+                            Button(type) { selectedType = type }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 11, weight: selectedType == type ? .semibold : .regular))
+                                .foregroundStyle(selectedType == type ? Color.accentColor : .secondary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(
+                                    selectedType == type
+                                        ? Color.accentColor.opacity(0.12)
+                                        : Color.clear
+                                )
+                                .clipShape(Capsule())
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+
+            Divider()
+
+            // Plugin list
+            if scanner.isScanning {
+                VStack(spacing: 12) {
+                    ProgressView()
+                    Text("Scanning plugins…")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if filtered.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 28))
+                        .foregroundStyle(.tertiary)
+                    Text(searchText.isEmpty ? "No plugins found" : "No results for \"\(searchText)\"")
+                        .font(.callout)
+                        .foregroundStyle(.tertiary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(filtered) { plugin in
+                    PluginBrowserRow(plugin: plugin) {
+                        state.addPlugin(plugin)
+                        dismiss()
+                    }
+                }
+                .listStyle(.plain)
+            }
+        }
+        .frame(width: 480, height: 520)
+    }
+}
+
+struct PluginBrowserRow: View {
+    let plugin: AUPluginDescription
+    let onAdd: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(plugin.name)
+                    .font(.system(size: 13, weight: .medium))
+                Text(plugin.manufacturer)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(plugin.typeName)
+                .font(.system(size: 10))
+                .foregroundStyle(.tertiary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(Color(NSColor.controlBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+            Button("Add") { onAdd() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+// MARK: - Supporting views
 
 struct PluginRowView: View {
     @Binding var plugin: PluginSlot

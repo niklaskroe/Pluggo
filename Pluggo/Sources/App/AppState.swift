@@ -1,21 +1,24 @@
 import Foundation
 import Combine
 
-/// A placeholder representing a loaded plugin in the chain.
-/// Will be replaced with a real AVAudioUnit-backed model later.
+/// A plugin loaded in the chain, backed by an AUPluginDescription.
 struct PluginSlot: Identifiable {
     let id: UUID
     var name: String
     var manufacturer: String
     var isEnabled: Bool
     var isSelected: Bool
+    var auDescription: AUPluginDescription?
 
-    init(id: UUID = UUID(), name: String, manufacturer: String, isEnabled: Bool = true, isSelected: Bool = false) {
+    init(id: UUID = UUID(), name: String, manufacturer: String,
+         isEnabled: Bool = true, isSelected: Bool = false,
+         auDescription: AUPluginDescription? = nil) {
         self.id = id
         self.name = name
         self.manufacturer = manufacturer
         self.isEnabled = isEnabled
         self.isSelected = isSelected
+        self.auDescription = auDescription
     }
 }
 
@@ -25,6 +28,7 @@ class AppState: ObservableObject {
     // MARK: - Audio subsystems
     let engine = AudioEngine()
     let deviceManager = AudioDeviceManager()
+    let pluginScanner = AUPluginScanner()
 
     // MARK: - Plugin chain
     @Published var plugins: [PluginSlot] = []
@@ -72,10 +76,26 @@ class AppState: ObservableObject {
             .assign(to: &$selectedOutputDevice)
     }
 
-    // MARK: - Engine control
+    // MARK: - Plugin chain
+
+    func addPlugin(_ description: AUPluginDescription) {
+        let slot = PluginSlot(
+            name: description.name,
+            manufacturer: description.manufacturer,
+            auDescription: description
+        )
+        plugins.append(slot)
+        selectedPluginID = slot.id
+    }
+
+    func removePlugin(id: UUID) {
+        plugins.removeAll { $0.id == id }
+        if selectedPluginID == id { selectedPluginID = plugins.last?.id }
+    }
 
     func startEngine() {
         engine.start()
+        pluginScanner.scan()
     }
 
     func stopEngine() {
