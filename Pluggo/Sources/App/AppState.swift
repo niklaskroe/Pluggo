@@ -86,11 +86,22 @@ class AppState: ObservableObject {
         )
         plugins.append(slot)
         selectedPluginID = slot.id
+        Task {
+            await engine.insertPlugin(id: slot.id, description: description)
+        }
     }
 
     func removePlugin(id: UUID) {
+        engine.removePlugin(id: id)
         plugins.removeAll { $0.id == id }
         if selectedPluginID == id { selectedPluginID = plugins.last?.id }
+    }
+
+    func setPluginEnabled(id: UUID, enabled: Bool) {
+        engine.setPluginEnabled(id: id, enabled: enabled)
+        if let i = plugins.firstIndex(where: { $0.id == id }) {
+            plugins[i].isEnabled = enabled
+        }
     }
 
     func startEngine() {

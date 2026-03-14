@@ -246,7 +246,7 @@ struct PluginRowView: View {
             Circle()
                 .fill(plugin.isEnabled ? Color.green : Color.secondary.opacity(0.3))
                 .frame(width: 8, height: 8)
-                .onTapGesture { plugin.isEnabled.toggle() }
+                .onTapGesture { state.setPluginEnabled(id: plugin.id, enabled: !plugin.isEnabled) }
 
             // Plugin info
             VStack(alignment: .leading, spacing: 2) {
@@ -261,10 +261,14 @@ struct PluginRowView: View {
 
             Spacer()
 
-            // Drag handle
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 10))
-                .foregroundStyle(.quaternary)
+            // Remove button (visible on hover via overlay)
+            Button(action: { state.removePlugin(id: plugin.id) }) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .opacity(isSelected ? 1 : 0.4)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
