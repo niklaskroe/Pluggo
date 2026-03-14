@@ -85,7 +85,7 @@ struct DevicePickerView: View {
                 .frame(minWidth: 24, alignment: .leading)
 
             LevelMeterView(level: level, color: color)
-                .frame(width: 4, height: 20)
+                .frame(width: 6, height: 24)
 
             Menu {
                 ForEach(devices) { device in
@@ -117,16 +117,60 @@ struct LevelMeterView: View {
     let level: Float  // 0.0 - 1.0
     let color: Color
 
+    // Peak hold
+    @State private var peak: Float = 0
+    @State private var peakTimer: Timer?
+
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
+                // Track background
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(color.opacity(0.15))
+                    .fill(color.opacity(0.12))
+
+                // Level fill - green → yellow → red gradient as it rises
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(color.opacity(0.85))
+                    .fill(meterGradient)
                     .frame(height: geo.size.height * CGFloat(level))
-                    .animation(.linear(duration: 0.05), value: level)
+                    .animation(.linear(duration: 0.04), value: level)
+
+                // Peak hold tick
+                if peak > 0.01 {
+                    Rectangle()
+                        .fill(peakColor)
+                        .frame(height: 2)
+                        .offset(y: -(geo.size.height * CGFloat(peak) - 1))
+                        .animation(.linear(duration: 0.04), value: peak)
+                }
             }
         }
+        .onChange(of: level) { _, newLevel in
+            if newLevel >= peak {
+                peak = newLevel
+                peakTimer?.invalidate()
+                peakTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { _ in
+                    Task { @MainActor in
+                        withAnimation(.easeOut(duration: 0.4)) { self.peak = 0 }
+                    }
+                }
+            }
+        }
+    }
+
+    private var meterGradient: LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: color.opacity(0.9), location: 0),
+                .init(color: color.opacity(0.9), location: 0.7),
+                .init(color: .yellow.opacity(0.9), location: 0.85),
+                .init(color: .red.opacity(0.9), location: 1.0),
+            ],
+            startPoint: .bottom,
+            endPoint: .top
+        )
+    }
+
+    private var peakColor: Color {
+        peak > 0.85 ? .red : (peak > 0.7 ? .yellow : color)
     }
 }
