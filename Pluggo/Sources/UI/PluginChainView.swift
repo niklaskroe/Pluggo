@@ -29,17 +29,18 @@ struct PluginChainView: View {
             if state.plugins.isEmpty {
                 emptyState
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 1) {
-                        ForEach($state.plugins) { $plugin in
-                            PluginRowView(plugin: $plugin)
-                                .onTapGesture {
-                                    state.selectedPluginID = plugin.id
-                                }
-                        }
+                List {
+                    ForEach($state.plugins) { $plugin in
+                        PluginRowView(plugin: $plugin)
+                            .onTapGesture { state.selectedPluginID = plugin.id }
+                            .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     }
-                    .padding(.vertical, 4)
+                    .onMove { state.movePlugins(from: $0, to: $1) }
                 }
+                .listStyle(.plain)
+                .environment(\.defaultMinListRowHeight, 0)
             }
 
             Spacer()

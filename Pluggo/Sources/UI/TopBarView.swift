@@ -95,16 +95,11 @@ struct DevicePickerView: View {
                     Text("No devices found").foregroundStyle(.secondary)
                 }
             } label: {
-                HStack(spacing: 4) {
-                    Text(selectedDevice?.name ?? "Select device")
-                        .font(.system(size: 12))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .frame(maxWidth: 160, alignment: .leading)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.tertiary)
-                }
+                Text(selectedDevice?.name ?? "Select device")
+                    .font(.system(size: 12))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: 160, alignment: .leading)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
