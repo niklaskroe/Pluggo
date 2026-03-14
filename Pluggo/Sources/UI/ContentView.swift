@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var state = AppState()
+    @EnvironmentObject var state: AppState
 
     var body: some View {
         VStack(spacing: 0) {
@@ -18,7 +18,6 @@ struct ContentView: View {
 
             BottomBarView()
         }
-        .environmentObject(state)
         .frame(minWidth: 700, minHeight: 500)
     }
 }
