@@ -21,6 +21,7 @@ targets:
     platform: macOS
     sources:
       - path: Pluggo/Sources
+      - path: Pluggo/Assets.xcassets
     resources:
       - path: Pluggo/Resources
     settings:
@@ -33,6 +34,7 @@ targets:
         DEAD_CODE_STRIPPING: YES
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         STRING_CATALOG_USE_COMPILER_TO_EXTRACT_SWIFT_STRINGS: YES
     entitlements:
       path: Pluggo/Resources/Pluggo.entitlements

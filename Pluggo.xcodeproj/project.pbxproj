@@ -16,6 +16,7 @@
 		49984DEA3C4D56F98664893F /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B6645D8158C9F016F4897B /* AudioEngine.swift */; };
 		628A4F52E96D653F9535CE35 /* Tuner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6144174BDAE4ACDAB08DC72A /* Tuner.swift */; };
 		94BDEAC4A6E08189FC98116B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD509E0A8D6DE7CB69647A2 /* AppDelegate.swift */; };
+		A12A6776EAE47D38377E9A16 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5D861D738F432859305EA506 /* Assets.xcassets */; };
 		AAD4B710451B2C567ADB6E76 /* PluginChainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E78A6452543A3FB96F0742 /* PluginChainView.swift */; };
 		B07506FEF65C0B40A54C7EA2 /* TunerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 361331AF92A923B26A94FE3B /* TunerView.swift */; };
 		E625AF39033BEB6B88F5A566 /* TopBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589448E6AFF3AD75E093CECD /* TopBarView.swift */; };
@@ -31,6 +32,7 @@
 		4AA71496E054F7B0E975D36A /* AudioDeviceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDeviceManager.swift; sourceTree = "<group>"; };
 		4BD509E0A8D6DE7CB69647A2 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		589448E6AFF3AD75E093CECD /* TopBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopBarView.swift; sourceTree = "<group>"; };
+		5D861D738F432859305EA506 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6144174BDAE4ACDAB08DC72A /* Tuner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tuner.swift; sourceTree = "<group>"; };
 		76C5BD2F09ADC249D9A84F26 /* AUPluginScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AUPluginScanner.swift; sourceTree = "<group>"; };
 		9C0FF3D6221429760ABAC985 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -46,6 +48,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		00A29BBC734A040BB5FB5081 /* Pluggo */ = {
+			isa = PBXGroup;
+			children = (
+				5D861D738F432859305EA506 /* Assets.xcassets */,
+			);
+			path = Pluggo;
+			sourceTree = "<group>";
+		};
 		09F7E724AA72F5DCA1ED217F /* Sources */ = {
 			isa = PBXGroup;
 			children = (
@@ -90,6 +100,7 @@
 		F2F85BAA56EB9CB7C255DB58 = {
 			isa = PBXGroup;
 			children = (
+				00A29BBC734A040BB5FB5081 /* Pluggo */,
 				09F7E724AA72F5DCA1ED217F /* Sources */,
 				DAB16280747B271C770F1B0D /* Products */,
 			);
@@ -118,6 +129,7 @@
 			buildConfigurationList = 6E93EAACA75592C6EA81660D /* Build configuration list for PBXNativeTarget "Pluggo" */;
 			buildPhases = (
 				385B146000155F7B17F93D4F /* Sources */,
+				B0CC0D996E57B56C11906E74 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -163,6 +175,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B0CC0D996E57B56C11906E74 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A12A6776EAE47D38377E9A16 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		385B146000155F7B17F93D4F /* Sources */ = {
