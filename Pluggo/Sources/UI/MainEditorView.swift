@@ -38,9 +38,6 @@ struct MainEditorView: View {
             Text("Select a plugin to edit")
                 .font(.title3)
                 .foregroundStyle(.tertiary)
-            Text("Or add a plugin to the chain using the + button")
-                .font(.callout)
-                .foregroundStyle(.quaternary)
         }
     }
 }
