@@ -1,14 +1,10 @@
 import SwiftUI
-import UniformTypeIdentifiers
-
-// Internal-only drag type — no export declaration needed since we only
-// consume it within the same process.
-private let pluginDragType = UTType(importedAs: "dev.pluggo.plugin-id")
 
 struct PluginChainView: View {
     @EnvironmentObject var state: AppState
     @State private var showingPluginBrowser = false
     @State private var draggingID: UUID? = nil
+    @State private var dropTargetIndex: Int? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,20 +33,45 @@ struct PluginChainView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
-                        ForEach($state.plugins) { $plugin in
-                            PluginRowView(plugin: $plugin, draggingID: $draggingID)
-                                .onTapGesture { state.selectedPluginID = plugin.id }
+                        // Drop indicator above first item
+                        DropIndicator(visible: dropTargetIndex == 0)
+
+                        ForEach(Array(state.plugins.enumerated()), id: \.element.id) { index, plugin in
+                            let binding = Binding(
+                                get: {
+                                    state.plugins.first(where: { $0.id == plugin.id }) ?? plugin
+                                },
+                                set: { newValue in
+                                    if let i = state.plugins.firstIndex(where: { $0.id == plugin.id }) {
+                                        state.plugins[i] = newValue
+                                    }
+                                }
+                            )
+                            PluginRowView(plugin: binding)
                                 .opacity(draggingID == plugin.id ? 0.4 : 1)
+                                .onTapGesture { state.selectedPluginID = plugin.id }
                                 .onDrag {
                                     draggingID = plugin.id
-                                    return NSItemProvider(item: plugin.id.uuidString as NSString,
-                                                          typeIdentifier: pluginDragType.identifier)
+                                    return NSItemProvider(
+                                        item: plugin.id.uuidString as NSString,
+                                        typeIdentifier: "public.plain-text"
+                                    )
                                 }
-                                .onDrop(of: [pluginDragType], delegate: PluginDropDelegate(
-                                    targetID: plugin.id,
-                                    state: state,
-                                    draggingID: $draggingID
-                                ))
+                                .onDrop(
+                                    of: [.plainText],
+                                    delegate: PluginDropDelegate(
+                                        targetIndex: index,
+                                        plugins: state.plugins,
+                                        draggingID: $draggingID,
+                                        dropTargetIndex: $dropTargetIndex,
+                                        onMove: { from, to in
+                                            state.movePlugins(from: IndexSet(integer: from), to: to)
+                                        }
+                                    )
+                                )
+
+                            // Drop indicator after each item
+                            DropIndicator(visible: dropTargetIndex == index + 1)
                         }
                     }
                 }
@@ -108,21 +129,37 @@ struct PluginChainView: View {
     }
 }
 
+// MARK: - Drop indicator line
+
+private struct DropIndicator: View {
+    let visible: Bool
+    var body: some View {
+        Rectangle()
+            .fill(Color.accentColor)
+            .frame(height: visible ? 2 : 0)
+            .animation(.easeInOut(duration: 0.12), value: visible)
+    }
+}
+
 // MARK: - Drop delegate
 
 private struct PluginDropDelegate: DropDelegate {
-    let targetID: UUID
-    let state: AppState
+    let targetIndex: Int
+    let plugins: [PluginSlot]
     @Binding var draggingID: UUID?
+    @Binding var dropTargetIndex: Int?
+    let onMove: (Int, Int) -> Void
 
     func dropEntered(info: DropInfo) {
-        guard let dragID = draggingID, dragID != targetID,
-              let from = state.plugins.firstIndex(where: { $0.id == dragID }),
-              let to   = state.plugins.firstIndex(where: { $0.id == targetID })
+        guard let dragID = draggingID,
+              let fromIndex = plugins.firstIndex(where: { $0.id == dragID })
         else { return }
-        withAnimation(.easeInOut(duration: 0.2)) {
-            state.movePlugins(from: IndexSet(integer: from), to: to > from ? to + 1 : to)
-        }
+        let insertIndex = targetIndex >= fromIndex ? targetIndex + 1 : targetIndex
+        dropTargetIndex = insertIndex
+    }
+
+    func dropExited(info: DropInfo) {
+        dropTargetIndex = nil
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
@@ -130,7 +167,20 @@ private struct PluginDropDelegate: DropDelegate {
     }
 
     func performDrop(info: DropInfo) -> Bool {
+        guard let dragID = draggingID,
+              let from = plugins.firstIndex(where: { $0.id == dragID }),
+              let to = dropTargetIndex
+        else {
+            draggingID = nil
+            dropTargetIndex = nil
+            return false
+        }
+
         draggingID = nil
+        dropTargetIndex = nil
+
+        guard from != to && from != to - 1 else { return true }
+        onMove(from, to)
         return true
     }
 }
@@ -277,7 +327,6 @@ struct PluginBrowserRow: View {
 
 struct PluginRowView: View {
     @Binding var plugin: PluginSlot
-    @Binding var draggingID: UUID?
     @EnvironmentObject var state: AppState
 
     var isSelected: Bool { state.selectedPluginID == plugin.id }
