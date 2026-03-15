@@ -106,15 +106,6 @@ class AppState: ObservableObject {
                 self.engine.desiredOutputDeviceID = device.id
             }
             .store(in: &cancellables)
-        deviceManager.$defaultOutputDevice
-            .compactMap { $0 }
-            .first()
-            .sink { [weak self] device in
-                guard let self else { return }
-                self.selectedOutputDevice = device
-                self.engine.desiredOutputDeviceID = device.id
-            }
-            .store(in: &cancellables)
     }
 
     // MARK: - Plugin chain
