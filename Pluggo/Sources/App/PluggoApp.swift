@@ -17,5 +17,11 @@ struct PluggoApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 800, height: 600)
+
+        // Registers "Settings…" in the Pluggo app menu and handles ⌘,
+        Settings {
+            SettingsView()
+                .environmentObject(appState)
+        }
     }
 }

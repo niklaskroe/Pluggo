@@ -16,6 +16,7 @@
 		94BDEAC4A6E08189FC98116B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD509E0A8D6DE7CB69647A2 /* AppDelegate.swift */; };
 		AAD4B710451B2C567ADB6E76 /* PluginChainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E78A6452543A3FB96F0742 /* PluginChainView.swift */; };
 		E625AF39033BEB6B88F5A566 /* TopBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589448E6AFF3AD75E093CECD /* TopBarView.swift */; };
+		E683C0485945F3609E0C20C6 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4D8E573687424D1B4FA837D /* SettingsView.swift */; };
 		EEA23F5AB5C9D2E90414897B /* BottomBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D939D20FADA6C01BAAC7AFB /* BottomBarView.swift */; };
 		EF2DF59F9FBBF344315A9CF0 /* AUPluginScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C5BD2F09ADC249D9A84F26 /* AUPluginScanner.swift */; };
 		F231501A65EA2A7FFABBB202 /* MainEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8D33F2DD6544AC7D31BF945 /* MainEditorView.swift */; };
@@ -34,6 +35,7 @@
 		C9B6645D8158C9F016F4897B /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
 		CE1739BF3603D666AAF198B4 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		D9425BDD4C8D80EE03AD9E65 /* Pluggo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pluggo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F4D8E573687424D1B4FA837D /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		F8D33F2DD6544AC7D31BF945 /* MainEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainEditorView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -93,6 +95,7 @@
 				9C0FF3D6221429760ABAC985 /* ContentView.swift */,
 				F8D33F2DD6544AC7D31BF945 /* MainEditorView.swift */,
 				A1E78A6452543A3FB96F0742 /* PluginChainView.swift */,
+				F4D8E573687424D1B4FA837D /* SettingsView.swift */,
 				589448E6AFF3AD75E093CECD /* TopBarView.swift */,
 			);
 			path = UI;
@@ -168,6 +171,7 @@
 				F231501A65EA2A7FFABBB202 /* MainEditorView.swift in Sources */,
 				43FCC630FD7413DA74994F34 /* PluggoApp.swift in Sources */,
 				AAD4B710451B2C567ADB6E76 /* PluginChainView.swift in Sources */,
+				E683C0485945F3609E0C20C6 /* SettingsView.swift in Sources */,
 				E625AF39033BEB6B88F5A566 /* TopBarView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

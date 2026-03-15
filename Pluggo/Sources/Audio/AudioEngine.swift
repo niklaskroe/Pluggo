@@ -41,6 +41,9 @@ final class AudioEngine: ObservableObject {
     var desiredInputDeviceID: AudioDeviceID?
     var desiredOutputDeviceID: AudioDeviceID?
 
+    /// Buffer size in frames. Applied to the input AUHAL before engine start.
+    var desiredBufferSize: UInt32 = 256
+
     @MainActor private(set) var pluginOrder: [UUID] = []
     @MainActor private var pluginNodes: [UUID: AVAudioUnit] = [:]
 
@@ -97,6 +100,10 @@ final class AudioEngine: ObservableObject {
         // Apply desired input device before start
         if let deviceID = desiredInputDeviceID, let au = engine.inputNode.audioUnit {
             applyDevice(deviceID, on: au, label: "input")
+        }
+        // Apply desired buffer size
+        if let au = engine.inputNode.audioUnit {
+            applyBufferSize(desiredBufferSize, on: au)
         }
     }
 
@@ -248,6 +255,23 @@ final class AudioEngine: ObservableObject {
             logger.debug("applyDevice[\(label)]: set to \(deviceID)")
         } else {
             logger.error("applyDevice[\(label)]: failed status=\(status)")
+        }
+    }
+
+    private func applyBufferSize(_ frames: UInt32, on au: AudioUnit) {
+        var size = frames
+        let status = AudioUnitSetProperty(
+            au,
+            kAudioDevicePropertyBufferFrameSize,
+            kAudioUnitScope_Global,
+            0,
+            &size,
+            UInt32(MemoryLayout<UInt32>.size)
+        )
+        if status == noErr {
+            logger.debug("applyBufferSize: set to \(frames) frames")
+        } else {
+            logger.error("applyBufferSize: failed status=\(status)")
         }
     }
 

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Combine
 
@@ -49,6 +50,25 @@ class AppState: ObservableObject {
     @Published var bpm: Double = 120
     @Published var isMuted: Bool = false {
         didSet { engine.masterVolume = isMuted ? 0 : 1 }
+    }
+
+    // MARK: - Appearance
+    enum AppearanceMode: String, CaseIterable {
+        case system = "System"
+        case light  = "Light"
+        case dark   = "Dark"
+    }
+
+    @Published var appearanceMode: AppearanceMode = .system {
+        didSet { applyAppearance() }
+    }
+
+    private func applyAppearance() {
+        switch appearanceMode {
+        case .system: NSApp.appearance = nil
+        case .light:  NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark:   NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
     }
 
     private var cancellables = Set<AnyCancellable>()
@@ -154,6 +174,20 @@ class AppState: ObservableObject {
             selectedOutputDevice = device
         } catch {
             print("[Pluggo] Failed to set output device: \(error)")
+        }
+    }
+
+    // MARK: - Buffer size
+
+    /// Available buffer sizes (frames). Standard power-of-two values.
+    static let availableBufferSizes: [UInt32] = [64, 128, 256, 512, 1024, 2048]
+
+    @Published var bufferSize: UInt32 = 256 {
+        didSet {
+            engine.desiredBufferSize = bufferSize
+            // Restart so the new buffer size is applied to the AUHAL
+            stopEngine()
+            startEngine()
         }
     }
 }

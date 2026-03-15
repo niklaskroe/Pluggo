@@ -102,6 +102,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         openItem.target = self
         menu.addItem(openItem)
 
+        // Settings
+        let settingsItem = NSMenuItem(
+            title: "Settings…",
+            action: #selector(openSettings),
+            keyEquivalent: ","
+        )
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+
         menu.addItem(.separator())
 
         // Quit
@@ -134,5 +143,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openMainWindow() {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.windows.first(where: { $0.isKind(of: NSWindow.self) })?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func openSettings() {
+        // Delegate to SwiftUI's Settings scene which owns the window lifecycle.
+        // This is the same action that "Settings…" in the app menu triggers.
+        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 }
