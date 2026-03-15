@@ -1,8 +1,14 @@
 import SwiftUI
+import UniformTypeIdentifiers
+
+// Internal-only drag type — no export declaration needed since we only
+// consume it within the same process.
+private let pluginDragType = UTType(importedAs: "dev.pluggo.plugin-id")
 
 struct PluginChainView: View {
     @EnvironmentObject var state: AppState
     @State private var showingPluginBrowser = false
+    @State private var draggingID: UUID? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,18 +35,25 @@ struct PluginChainView: View {
             if state.plugins.isEmpty {
                 emptyState
             } else {
-                List {
-                    ForEach($state.plugins) { $plugin in
-                        PluginRowView(plugin: $plugin)
-                            .onTapGesture { state.selectedPluginID = plugin.id }
-                            .listRowInsets(EdgeInsets())
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach($state.plugins) { $plugin in
+                            PluginRowView(plugin: $plugin, draggingID: $draggingID)
+                                .onTapGesture { state.selectedPluginID = plugin.id }
+                                .opacity(draggingID == plugin.id ? 0.4 : 1)
+                                .onDrag {
+                                    draggingID = plugin.id
+                                    return NSItemProvider(item: plugin.id.uuidString as NSString,
+                                                          typeIdentifier: pluginDragType.identifier)
+                                }
+                                .onDrop(of: [pluginDragType], delegate: PluginDropDelegate(
+                                    targetID: plugin.id,
+                                    state: state,
+                                    draggingID: $draggingID
+                                ))
+                        }
                     }
-                    .onMove { state.movePlugins(from: $0, to: $1) }
                 }
-                .listStyle(.plain)
-                .environment(\.defaultMinListRowHeight, 0)
                 Spacer(minLength: 0)
             }
 
@@ -92,6 +105,33 @@ struct PluginChainView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - Drop delegate
+
+private struct PluginDropDelegate: DropDelegate {
+    let targetID: UUID
+    let state: AppState
+    @Binding var draggingID: UUID?
+
+    func dropEntered(info: DropInfo) {
+        guard let dragID = draggingID, dragID != targetID,
+              let from = state.plugins.firstIndex(where: { $0.id == dragID }),
+              let to   = state.plugins.firstIndex(where: { $0.id == targetID })
+        else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            state.movePlugins(from: IndexSet(integer: from), to: to > from ? to + 1 : to)
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggingID = nil
+        return true
     }
 }
 
@@ -237,12 +277,20 @@ struct PluginBrowserRow: View {
 
 struct PluginRowView: View {
     @Binding var plugin: PluginSlot
+    @Binding var draggingID: UUID?
     @EnvironmentObject var state: AppState
 
     var isSelected: Bool { state.selectedPluginID == plugin.id }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
+            // Drag handle
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.tertiary)
+                .frame(width: 16)
+                .padding(.leading, 8)
+
             // Enable toggle
             Circle()
                 .fill(plugin.isEnabled ? Color.green : Color.secondary.opacity(0.3))
@@ -262,7 +310,7 @@ struct PluginRowView: View {
 
             Spacer()
 
-            // Remove button (visible on hover via overlay)
+            // Remove button
             Button(action: { state.removePlugin(id: plugin.id) }) {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .medium))
@@ -270,9 +318,10 @@ struct PluginRowView: View {
             }
             .buttonStyle(.plain)
             .opacity(isSelected ? 1 : 0.4)
+            .padding(.trailing, 12)
         }
-        .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
         .background(isSelected ? Color.accentColor.opacity(0.12) : Color.clear)
         .contentShape(Rectangle())
     }
