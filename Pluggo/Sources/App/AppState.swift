@@ -46,8 +46,61 @@ class AppState: ObservableObject {
 
     // MARK: - Transport
     @Published var isRecording: Bool = false
-    @Published var isMetronomeOn: Bool = false
-    @Published var bpm: Double = 120
+    @Published var isMetronomeOn: Bool = false {
+        didSet {
+            if isMetronomeOn { metronome.start(bpm: bpm, timeSignature: metronomeTimeSignature, sound: metronomeSound) }
+            else { metronome.stop() }
+        }
+    }
+    @Published var bpm: Double = 120 {
+        didSet {
+            if isMetronomeOn {
+                metronome.start(bpm: bpm, timeSignature: metronomeTimeSignature, sound: metronomeSound)
+            }
+        }
+    }
+
+    // MARK: - Metronome settings
+    enum TimeSignature: String, CaseIterable, Identifiable {
+        case none  = "None"
+        case two   = "2/4"
+        case three = "3/4"
+        case four  = "4/4"
+        case five  = "5/4"
+        case six   = "6/8"
+        var id: String { rawValue }
+        var beats: Int {
+            switch self {
+            case .none:  return 1
+            case .two:   return 2
+            case .three: return 3
+            case .four:  return 4
+            case .five:  return 5
+            case .six:   return 6
+            }
+        }
+    }
+
+    enum ClickSound: String, CaseIterable, Identifiable {
+        case beep   = "Beep"
+        case wood   = "Wood"
+        case stick  = "Stick"
+        case hihat  = "Hi-Hat"
+        var id: String { rawValue }
+    }
+
+    @Published var metronomeTimeSignature: TimeSignature = .four {
+        didSet { if isMetronomeOn { metronome.start(bpm: bpm, timeSignature: metronomeTimeSignature, sound: metronomeSound) } }
+    }
+    @Published var metronomeSound: ClickSound = .beep {
+        didSet { if isMetronomeOn { metronome.start(bpm: bpm, timeSignature: metronomeTimeSignature, sound: metronomeSound) } }
+    }
+    @Published var metronomeVolume: Float = 0.8 {
+        didSet { metronome.volume = metronomeVolume }
+    }
+
+    let metronome = Metronome()
+
     @Published var isMuted: Bool = false {
         didSet { engine.masterVolume = isMuted ? 0 : 1 }
     }
