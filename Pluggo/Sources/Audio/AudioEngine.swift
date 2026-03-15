@@ -79,6 +79,7 @@ final class AudioEngine: ObservableObject {
     func stop() {
         guard isRunning else { return }
         engine.mainMixerNode.removeTap(onBus: 0)
+        engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         isRunning = false
         inputLevel = 0
@@ -279,11 +280,13 @@ final class AudioEngine: ObservableObject {
     // MARK: - Level metering
 
     private func installTap() {
+        engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
+            guard let self else { return }
+            self.inputLevel = buffer.rmsLevel(channel: 0)
+        }
         engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
             guard let self else { return }
-            let level = buffer.rmsLevel(channel: 0)
-            self.inputLevel = level
-            self.outputLevel = level
+            self.outputLevel = buffer.rmsLevel(channel: 0)
         }
     }
 
