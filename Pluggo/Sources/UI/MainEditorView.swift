@@ -15,7 +15,7 @@ struct MainEditorView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(NSColor.underPageBackgroundColor))
+        .background(Color(NSColor.windowBackgroundColor))
     }
 
     private var noSelectionView: some View {

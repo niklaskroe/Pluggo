@@ -41,9 +41,8 @@ struct PluginChainView: View {
                 }
                 .listStyle(.plain)
                 .environment(\.defaultMinListRowHeight, 0)
+                Spacer(minLength: 0)
             }
-
-            Spacer()
 
             Divider()
 
@@ -70,7 +69,7 @@ struct PluginChainView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
         }
-        .frame(width: 220)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)
         .sheet(isPresented: $showingPluginBrowser) {
             PluginBrowserView()
@@ -80,6 +79,7 @@ struct PluginChainView: View {
 
     private var emptyState: some View {
         VStack(spacing: 12) {
+            Spacer()
             Image(systemName: "plus.circle.dashed")
                 .font(.system(size: 32))
                 .foregroundStyle(.tertiary)
@@ -89,9 +89,9 @@ struct PluginChainView: View {
             Text("Click + to add a plugin")
                 .font(.caption)
                 .foregroundStyle(.quaternary)
+            Spacer()
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
     }
 }
 
