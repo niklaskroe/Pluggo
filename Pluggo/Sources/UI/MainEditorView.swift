@@ -5,13 +5,25 @@ struct MainEditorView: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
-        Group {
-            if let selectedID = state.selectedPluginID,
-               let plugin = state.plugins.first(where: { $0.id == selectedID }),
-               let avUnit = state.engine.pluginNode(for: selectedID) {
-                PluginEditorView(plugin: plugin, avUnit: avUnit)
-            } else {
+        ZStack {
+            if state.plugins.isEmpty {
                 noSelectionView
+            } else {
+                // Keep ALL plugin editors alive in the view hierarchy simultaneously.
+                // Only the selected one is visible; the rest are hidden but not destroyed.
+                // This prevents SwiftUI from tearing down the NSView / XPC remote view
+                // bridge for out-of-process AUv3 plugins when the selection changes.
+                ForEach(state.plugins) { plugin in
+                    if let avUnit = state.engine.pluginNode(for: plugin.id) {
+                        PluginEditorView(plugin: plugin, avUnit: avUnit)
+                            .opacity(state.selectedPluginID == plugin.id ? 1 : 0)
+                            .allowsHitTesting(state.selectedPluginID == plugin.id)
+                    }
+                }
+
+                if state.selectedPluginID == nil {
+                    noSelectionView
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
