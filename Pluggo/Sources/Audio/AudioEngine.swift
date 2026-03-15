@@ -49,7 +49,8 @@ final class AudioEngine: ObservableObject {
 
     // Persists across engine rebuilds; re-attached in buildGraph().
     // Performs mono→stereo upmix so the plugin chain always sees stereo.
-    private let inputMixer = AVAudioMixerNode()
+    // Exposed so the Tuner can install a tap on the clean mono input signal.
+    let inputMixer = AVAudioMixerNode()
 
     private var engine = AVAudioEngine()
 

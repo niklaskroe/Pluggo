@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BottomBarView: View {
     @EnvironmentObject var state: AppState
+    @State private var showingTuner = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -13,12 +14,22 @@ struct BottomBarView: View {
 
             // Right: Tuner
             HStack(spacing: 12) {
-                TransportButton(
-                    icon: "tuningfork",
-                    label: "Tuner",
-                    isActive: false
-                ) {
-                    // open tuner
+                Button {
+                    state.isTunerOn.toggle()
+                    showingTuner = state.isTunerOn
+                } label: {
+                    Image(systemName: "tuningfork")
+                        .font(.system(size: 15))
+                        .foregroundStyle(state.isTunerOn ? Color.accentColor : .secondary)
+                        .frame(width: 24, height: 20)
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: $showingTuner, arrowEdge: .top) {
+                    TunerPopoverView()
+                        .environmentObject(state)
+                }
+                .onChange(of: showingTuner) { _, newValue in
+                    if !newValue { state.isTunerOn = false }
                 }
             }
             .padding(.horizontal, 16)

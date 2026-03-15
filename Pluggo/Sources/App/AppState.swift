@@ -100,6 +100,22 @@ class AppState: ObservableObject {
     }
 
     let metronome = Metronome()
+    let tuner     = Tuner()
+
+    // MARK: - Tuner
+
+    @Published var isTunerOn: Bool = false {
+        didSet {
+            if isTunerOn {
+                let sr = engine.inputMixer.outputFormat(forBus: 0).sampleRate
+                tuner.start(inputMixer: engine.inputMixer, sampleRate: sr > 0 ? sr : 44100)
+            } else {
+                tuner.stop()
+                tunerPitch = Tuner.Pitch(frequency: 0, note: "-", octave: 0, cents: 0, isClear: false)
+            }
+        }
+    }
+    @Published var tunerPitch: Tuner.Pitch = Tuner.Pitch(frequency: 0, note: "-", octave: 0, cents: 0, isClear: false)
 
     @Published var isMuted: Bool = false {
         didSet { engine.masterVolume = isMuted ? 0 : 1 }
@@ -137,6 +153,11 @@ class AppState: ObservableObject {
         engine.$outputLevel
             .receive(on: RunLoop.main)
             .assign(to: &$outputLevel)
+
+        // Forward tuner pitch updates to published property
+        tuner.onPitchUpdate = { [weak self] pitch in
+            self?.tunerPitch = pitch
+        }
 
         // Pick up default devices once the manager has enumerated them.
         // Also propagate to the engine so the correct device is used on first start.

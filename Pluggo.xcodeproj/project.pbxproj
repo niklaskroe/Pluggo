@@ -9,12 +9,15 @@
 /* Begin PBXBuildFile section */
 		034FBF46E9E0F0EB65499ED0 /* AudioDeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA71496E054F7B0E975D36A /* AudioDeviceManager.swift */; };
 		1250F366F5AFAF1DBFB2CDDC /* AUEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B628ACF94E5EB8C3279B0B39 /* AUEditorView.swift */; };
+		2EBEDBDF4861C6BCF5B9ABEA /* Metronome.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDCD5DAD8B0485011B061E8F /* Metronome.swift */; };
 		353FE1CCA640A11ABF62F017 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1739BF3603D666AAF198B4 /* AppState.swift */; };
 		413BEE241A88783941A60216 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0FF3D6221429760ABAC985 /* ContentView.swift */; };
 		43FCC630FD7413DA74994F34 /* PluggoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7FBFC362DCF8B9D1D524FB4 /* PluggoApp.swift */; };
 		49984DEA3C4D56F98664893F /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9B6645D8158C9F016F4897B /* AudioEngine.swift */; };
+		628A4F52E96D653F9535CE35 /* Tuner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6144174BDAE4ACDAB08DC72A /* Tuner.swift */; };
 		94BDEAC4A6E08189FC98116B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD509E0A8D6DE7CB69647A2 /* AppDelegate.swift */; };
 		AAD4B710451B2C567ADB6E76 /* PluginChainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E78A6452543A3FB96F0742 /* PluginChainView.swift */; };
+		B07506FEF65C0B40A54C7EA2 /* TunerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 361331AF92A923B26A94FE3B /* TunerView.swift */; };
 		E625AF39033BEB6B88F5A566 /* TopBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589448E6AFF3AD75E093CECD /* TopBarView.swift */; };
 		E683C0485945F3609E0C20C6 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4D8E573687424D1B4FA837D /* SettingsView.swift */; };
 		EEA23F5AB5C9D2E90414897B /* BottomBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D939D20FADA6C01BAAC7AFB /* BottomBarView.swift */; };
@@ -24,9 +27,11 @@
 
 /* Begin PBXFileReference section */
 		2D939D20FADA6C01BAAC7AFB /* BottomBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottomBarView.swift; sourceTree = "<group>"; };
+		361331AF92A923B26A94FE3B /* TunerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerView.swift; sourceTree = "<group>"; };
 		4AA71496E054F7B0E975D36A /* AudioDeviceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDeviceManager.swift; sourceTree = "<group>"; };
 		4BD509E0A8D6DE7CB69647A2 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		589448E6AFF3AD75E093CECD /* TopBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopBarView.swift; sourceTree = "<group>"; };
+		6144174BDAE4ACDAB08DC72A /* Tuner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tuner.swift; sourceTree = "<group>"; };
 		76C5BD2F09ADC249D9A84F26 /* AUPluginScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AUPluginScanner.swift; sourceTree = "<group>"; };
 		9C0FF3D6221429760ABAC985 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A1E78A6452543A3FB96F0742 /* PluginChainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginChainView.swift; sourceTree = "<group>"; };
@@ -35,6 +40,7 @@
 		C9B6645D8158C9F016F4897B /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
 		CE1739BF3603D666AAF198B4 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		D9425BDD4C8D80EE03AD9E65 /* Pluggo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pluggo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EDCD5DAD8B0485011B061E8F /* Metronome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Metronome.swift; sourceTree = "<group>"; };
 		F4D8E573687424D1B4FA837D /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		F8D33F2DD6544AC7D31BF945 /* MainEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainEditorView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -57,6 +63,8 @@
 				4AA71496E054F7B0E975D36A /* AudioDeviceManager.swift */,
 				C9B6645D8158C9F016F4897B /* AudioEngine.swift */,
 				76C5BD2F09ADC249D9A84F26 /* AUPluginScanner.swift */,
+				EDCD5DAD8B0485011B061E8F /* Metronome.swift */,
+				6144174BDAE4ACDAB08DC72A /* Tuner.swift */,
 			);
 			path = Audio;
 			sourceTree = "<group>";
@@ -97,6 +105,7 @@
 				A1E78A6452543A3FB96F0742 /* PluginChainView.swift */,
 				F4D8E573687424D1B4FA837D /* SettingsView.swift */,
 				589448E6AFF3AD75E093CECD /* TopBarView.swift */,
+				361331AF92A923B26A94FE3B /* TunerView.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -169,10 +178,13 @@
 				EEA23F5AB5C9D2E90414897B /* BottomBarView.swift in Sources */,
 				413BEE241A88783941A60216 /* ContentView.swift in Sources */,
 				F231501A65EA2A7FFABBB202 /* MainEditorView.swift in Sources */,
+				2EBEDBDF4861C6BCF5B9ABEA /* Metronome.swift in Sources */,
 				43FCC630FD7413DA74994F34 /* PluggoApp.swift in Sources */,
 				AAD4B710451B2C567ADB6E76 /* PluginChainView.swift in Sources */,
 				E683C0485945F3609E0C20C6 /* SettingsView.swift in Sources */,
 				E625AF39033BEB6B88F5A566 /* TopBarView.swift in Sources */,
+				628A4F52E96D653F9535CE35 /* Tuner.swift in Sources */,
+				B07506FEF65C0B40A54C7EA2 /* TunerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
